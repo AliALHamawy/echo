@@ -1,6 +1,7 @@
 'use client'
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
+import { getNotInterestedAuthorIds } from "@/lib/preferences";
 import { AtSign, FileText, Heart, MessageSquare } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { twMerge } from "tailwind-merge";
@@ -159,13 +160,18 @@ const Notifications = () => {
         return;
       }
 
-      const { data, error } = await supabase
+      const notInterestedAuthorIds = await getNotInterestedAuthorIds(user.id);
+      let notificationsQuery = supabase
         .from("notifications")
         .select(
           "id, type, read, created_at, actor:profiles!notifications_actor_id_fkey(full_name, username, avatar_url)"
         )
         .eq("user_id", user.id)
         .order("created_at", { ascending: false });
+      if (notInterestedAuthorIds.length > 0) {
+        notificationsQuery = notificationsQuery.not("actor_id", "in", `(${notInterestedAuthorIds.join(",")})`);
+      }
+      const { data, error } = await notificationsQuery;
 
       if (error) {
         console.error("Unable to load notifications:", error);
@@ -179,9 +185,16 @@ const Notifications = () => {
     };
 
     void loadNotifications();
+    const channel = supabase
+      .channel(`notifications:${userId ?? "current"}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, (payload) => {
+        if (payload.new.user_id === user.id) void loadNotifications();
+      })
+      .subscribe();
 
     return () => {
       isMounted = false;
+      void supabase.removeChannel(channel);
     };
   }, []);
 

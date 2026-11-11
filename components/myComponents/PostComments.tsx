@@ -4,6 +4,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { backend } from "@/lib/backend"
+import { createSupabaseBrowserClient } from "@/lib/supabase"
 import { useDelayedLoading } from "@/lib/loading"
 import { Send, Trash2 } from "lucide-react"
 import { CommentSkeleton } from "@/components/ui/skeletons/CommentSkeleton"
@@ -63,7 +64,18 @@ const PostComments = ({ postId, onCommentCountChange }: PostCommentsProps) => {
 
     useEffect(() => {
         queueMicrotask(() => void loadComments())
-    }, [loadComments])
+        const client = createSupabaseBrowserClient()
+        const channel = client
+            .channel(`post-comments:${postId}`)
+            .on("postgres_changes", { event: "*", schema: "public", table: "comments", filter: `post_id=eq.${postId}` }, () => {
+                void loadComments()
+            })
+            .subscribe()
+
+        return () => {
+            void client.removeChannel(channel)
+        }
+    }, [loadComments, postId])
 
     const submitComment = async () => {
         const user = backend.authStore.record

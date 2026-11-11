@@ -6,6 +6,7 @@ import LayoutHeader from "@/components/myComponents/LayoutHeader";
 import RightSidebar from "@/components/myComponents/RightSidebar";
 import SearchPopup from "@/components/myComponents/SearchPopup";
 import AuthGuard from "@/components/myComponents/AuthGuard";
+import { UnreadCountsProvider } from "@/components/myComponents/UnreadCountsProvider";
 
 export default function MainLayout({
     children,
@@ -14,6 +15,7 @@ export default function MainLayout({
 }) {
     return (
         <AuthGuard>
+            <UnreadCountsProvider>
             <div>
 
             <div className="flex w-full max-w-350 mx-auto h-dvh overflow-hidden relative">
@@ -40,6 +42,7 @@ export default function MainLayout({
             </div>
             <SearchPopup />
             </div>
+            </UnreadCountsProvider>
         </AuthGuard>
     );
 }

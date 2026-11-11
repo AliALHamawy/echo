@@ -2,7 +2,8 @@
 
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { backend } from "@/lib/backend";
+import { backend, type BackendRecord } from "@/lib/backend";
+import { createSupabaseBrowserClient } from "@/lib/supabase";
 import MessageHeader from "@/components/myComponents/MessageHeader";
 import MessageList from "@/components/myComponents/MessageList";
 import MessageInput from "@/components/myComponents/MessageInput";
@@ -23,7 +24,7 @@ const Page = () => {
     const searchParams = useSearchParams();
     const peerUserId = searchParams.get("userId");
     const [currentUserId, setCurrentUserId] = useState(() => backend.authStore.record?.id ?? "");
-    const [otherUser, setOtherUser] = useState<any>(null);
+    const [otherUser, setOtherUser] = useState<BackendRecord | null>(null);
     const [messages, setMessages] = useState<ChatConversation["messages"]>([]);
     const [isSending, setIsSending] = useState(false);
     const [loading, setLoading] = useState(true);
@@ -59,7 +60,7 @@ const Page = () => {
         setSendError("");
 
         try {
-            let targetUser = null as any;
+            let targetUser: BackendRecord | null = null;
 
             if (peerUserId) {
                 targetUser = await backend.collection("users").getOne(peerUserId, { requestKey: null }).catch(() => null);
@@ -96,7 +97,7 @@ const Page = () => {
     }, [peerUserId]);
 
     useEffect(() => {
-        void loadConversation();
+        queueMicrotask(() => void loadConversation());
     }, [loadConversation, currentUserId]);
 
     useEffect(() => {
@@ -108,35 +109,30 @@ const Page = () => {
     useEffect(() => {
         const authUserId = backend.authStore.record?.id;
         const otherUserId = otherUser?.id;
-
         if (!authUserId || !otherUserId) return;
 
-        let active = true;
-        let unsubscribe: (() => void) | null = null;
-
-        void backend.collection("messages").subscribe("*", (event) => {
-            const record = event.record as MessageRecord;
-            if (!messageInvolvesThread(record, authUserId, otherUserId)) return;
-
-            void (async () => {
-                const records = await fetchThreadMessages(authUserId, otherUserId).catch(() => []);
-                setMessages(groupMessagesByDate(records, authUserId));
-
-                if (record.recipient === authUserId) {
-                    await markThreadAsRead(authUserId, otherUserId);
-                }
-            })();
-        }).then((unsub) => {
-            if (active) {
-                unsubscribe = unsub;
-                return;
-            }
-            unsub();
-        });
+        const channel = createSupabaseBrowserClient()
+            .channel(`chat:${otherUserId}`)
+            .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (payload) => {
+                const record = payload.new as MessageRecord;
+                if (!messageInvolvesThread(record, authUserId, otherUserId)) return;
+                setMessages((current) => {
+                    const nextMessage = mapMessageRecord(record, authUserId);
+                    if (current.some((group) => group.items.some((item) => item.id === nextMessage.id))) return current;
+                    const groups = [...current];
+                    const today = groups.find((group) => group.date === "Today");
+                    if (today) {
+                        today.items = [...today.items, nextMessage];
+                        return groups;
+                    }
+                    return [...groups, { date: "Today", items: [nextMessage] }];
+                });
+                if (record.recipient === authUserId) void markThreadAsRead(authUserId, otherUserId);
+            })
+            .subscribe();
 
         return () => {
-            active = false;
-            unsubscribe?.();
+            void createSupabaseBrowserClient().removeChannel(channel);
         };
     }, [currentUserId, otherUser?.id]);
 
@@ -152,6 +148,9 @@ const Page = () => {
             const newMessage = mapMessageRecord(record, authUserId);
 
             setMessages((previous) => {
+                if (previous.some((group) => group.items.some((item) => item.id === newMessage.id))) {
+                    return previous;
+                }
                 if (!previous.length) {
                     return [{ date: "Today", items: [newMessage] }];
                 }

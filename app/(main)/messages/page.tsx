@@ -6,7 +6,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { twMerge } from "tailwind-merge";
 import Link from "next/link";
-import { backend } from "@/lib/backend";
+import { backend, type BackendRecord } from "@/lib/backend";
+import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { MessagesSkeleton } from "@/components/ui/skeletons/MessagesSkeleton";
 import {
   buildConversationSummaries,
@@ -66,7 +67,7 @@ const Messages = () => {
       const summaries = buildConversationSummaries(messageRecords, currentUser.id);
 
       const list = users
-        .map((user: any) => {
+        .map((user: BackendRecord) => {
           const summary = summaries.get(user.id);
           const record = summary?.lastMessage;
           const name = user.name || user.username || "Echo user";
@@ -105,31 +106,25 @@ const Messages = () => {
   }, []);
 
   useEffect(() => {
-    void loadConversations();
+    queueMicrotask(() => void loadConversations());
   }, [loadConversations]);
 
   useEffect(() => {
     const currentUser = backend.authStore.record;
     if (!currentUser) return;
 
-    let active = true;
-    let unsubscribe: (() => void) | null = null;
-
-    void backend.collection("messages").subscribe("*", (event) => {
-      const record = event.record as MessageRecord;
-      if (!messageInvolvesUser(record, currentUser.id)) return;
-      void loadConversations();
-    }).then((unsub) => {
-      if (active) {
-        unsubscribe = unsub;
-        return;
-      }
-      unsub();
-    });
+    const channel = createSupabaseBrowserClient()
+      .channel(`chat:inbox:${currentUser.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, (payload) => {
+        const record = (payload.new ?? payload.old) as MessageRecord;
+        if (messageInvolvesUser(record, currentUser.id)) {
+          void loadConversations();
+        }
+      })
+      .subscribe();
 
     return () => {
-      active = false;
-      unsubscribe?.();
+      void createSupabaseBrowserClient().removeChannel(channel);
     };
   }, [loadConversations]);
 

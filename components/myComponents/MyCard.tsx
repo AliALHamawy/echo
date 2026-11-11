@@ -4,7 +4,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Ellipsis, Flag, Pencil, Sparkles, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuContent } from "@/components/ui/dropdown-menu";
-import { SparklesOff } from "./SparklesOff";
 import type { Post } from "@/lib/posts";
 import { backend } from "@/lib/backend";
 import { useEffect, useRef, useState } from "react";
@@ -12,21 +11,34 @@ import PostActions from "./PostActions";
 import PostComments from "./PostComments";
 import Link from "next/link";
 import { formatPostContent } from "@/lib/post-content";
+import { Textarea } from "@/components/ui/textarea";
+import { reportPost } from "@/lib/moderation";
+import { setAuthorPreference } from "@/lib/preferences";
 
 interface MyCardProps {
     post: Post;
     onPostChanged?: () => void;
+    onPostDeleted?: () => void;
+    alwaysShowComments?: boolean;
 }
 
-const MyCard = ({ post, onPostChanged }: MyCardProps) => {
-    const { userAvatar, name, userName, createdAt, postDescription, numberOfLikes, numberOfComments, repost } = post;
-    const [showComments, setShowComments] = useState(false);
+const MyCard = ({ post, onPostChanged, onPostDeleted, alwaysShowComments = false }: MyCardProps) => {
+    const { userAvatar, name, userName, createdAt, postDescription, numberOfLikes, numberOfComments } = post;
+    const [showComments, setShowComments] = useState(alwaysShowComments);
     const [commentCount, setCommentCount] = useState(numberOfComments);
+    const [displayedContent, setDisplayedContent] = useState(postDescription);
+    const [editOpen, setEditOpen] = useState(false);
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const [reportOpen, setReportOpen] = useState(false);
+    const [reportReason, setReportReason] = useState("");
+    const [editContent, setEditContent] = useState(postDescription);
+    const [isSaving, setIsSaving] = useState(false);
+    const [modalError, setModalError] = useState("");
     const commentsRef = useRef<HTMLDivElement>(null);
     const isOwner = backend.authStore.record?.id === post.authorId;
 
     useEffect(() => {
-        if (!showComments) return;
+        if (alwaysShowComments || !showComments) return;
 
         const handleOutsideClick = (event: MouseEvent) => {
             const target = event.target;
@@ -38,21 +50,80 @@ const MyCard = ({ post, onPostChanged }: MyCardProps) => {
 
         document.addEventListener("mousedown", handleOutsideClick);
         return () => document.removeEventListener("mousedown", handleOutsideClick);
-    }, [showComments]);
+    }, [alwaysShowComments, showComments]);
+
+    const openEditModal = () => {
+        setEditContent(displayedContent);
+        setModalError("");
+        setEditOpen(true);
+    };
 
     const handleEdit = async () => {
-        const content = window.prompt("Edit your post", post.postDescription)?.trim();
-        if (!content || content === post.postDescription) return;
+        const content = editContent.trim();
+        if (!content || content === displayedContent || isSaving) return;
 
-        await backend.collection("posts").update(post.id, { content });
-        onPostChanged?.();
+        setIsSaving(true);
+        setModalError("");
+        try {
+            await backend.collection("posts").update(post.id, { content });
+            setDisplayedContent(content);
+            setEditOpen(false);
+            onPostChanged?.();
+        } catch (error) {
+            setModalError(error instanceof Error ? error.message : "Unable to update this post.");
+        } finally {
+            setIsSaving(false);
+        }
     };
 
     const handleDelete = async () => {
-        if (!window.confirm("Delete this post?")) return;
+        if (isSaving) return;
 
-        await backend.collection("posts").delete(post.id);
-        onPostChanged?.();
+        setIsSaving(true);
+        setModalError("");
+        try {
+            await backend.collection("posts").delete(post.id);
+            setDeleteOpen(false);
+            onPostChanged?.();
+            onPostDeleted?.();
+        } catch (error) {
+            setModalError(error instanceof Error ? error.message : "Unable to delete this post.");
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const handlePreference = async (preferenceStatus: "interested" | "not_interested") => {
+        const userId = backend.authStore.record?.id;
+        if (!userId || isSaving) return;
+
+        setIsSaving(true);
+        setModalError("");
+        try {
+            await setAuthorPreference(userId, post.authorId, preferenceStatus);
+        } catch (error) {
+            setModalError(error instanceof Error ? error.message : "Unable to save your preference.");
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const handleReport = async () => {
+        const userId = backend.authStore.record?.id;
+        const reason = reportReason.trim();
+        if (!userId || !reason || isSaving) return;
+
+        setIsSaving(true);
+        setModalError("");
+        try {
+            await reportPost(userId, post.id, reason);
+            setReportReason("");
+            setReportOpen(false);
+        } catch (error) {
+            setModalError(error instanceof Error ? error.message : "Unable to submit this report.");
+        } finally {
+            setIsSaving(false);
+        }
     };
 
     return (
@@ -85,26 +156,26 @@ const MyCard = ({ post, onPostChanged }: MyCardProps) => {
                     <DropdownMenuContent align="end" className="rounded-none w-40">
                         {isOwner ? (
                             <>
-                                <DropdownMenuItem onSelect={() => void handleEdit()} className="justify-between rounded-none">
+                                <DropdownMenuItem onSelect={openEditModal} className="justify-between rounded-none">
                                     Edit
                                     <Pencil className="size-4" />
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => void handleDelete()} variant="destructive" className="justify-between rounded-none">
+                                <DropdownMenuItem onSelect={() => { setModalError(""); setDeleteOpen(true) }} variant="destructive" className="justify-between rounded-none">
                                     Delete
                                     <Trash2 className="size-4" />
                                 </DropdownMenuItem>
                             </>
                         ) : (
                             <>
-                                <DropdownMenuItem className="justify-between focus:bg-[#96ff963b] rounded-none">
+                                <DropdownMenuItem onSelect={() => void handlePreference("interested")} className="justify-between rounded-none">
                                     Interested
                                     <Sparkles className="size-4" />
                                 </DropdownMenuItem>
-                                <DropdownMenuItem className="justify-between rounded-none">
+                                <DropdownMenuItem onSelect={() => void handlePreference("not_interested")} className="justify-between rounded-none">
                                     Not interested
-                                    <SparklesOff className="size-4" />
+                                    <Sparkles className="size-4" />
                                 </DropdownMenuItem>
-                                <DropdownMenuItem variant="destructive" className="justify-between rounded-none">
+                                <DropdownMenuItem onSelect={() => { setModalError(""); setReportOpen(true) }} variant="destructive" className="justify-between rounded-none">
                                     Report
                                     <Flag className="size-4" />
                                 </DropdownMenuItem>
@@ -115,11 +186,67 @@ const MyCard = ({ post, onPostChanged }: MyCardProps) => {
             </div>
 
             <CardContent className="whitespace-pre-wrap px-0 py-3 text-sm text-foreground/90">
-                {formatPostContent(postDescription)}
+                {formatPostContent(displayedContent)}
             </CardContent>
 
-            <PostActions postId={post.id} likes={numberOfLikes} comments={commentCount} reposts={repost} likedByViewer={post.likedByViewer} repostedByViewer={post.repostedByViewer} commentsEnabled={post.commentsEnabled} onCommentsClick={() => setShowComments((visible) => !visible)} />
-            {post.commentsEnabled && showComments && <div ref={commentsRef}><PostComments postId={post.id} onCommentCountChange={setCommentCount} /></div>}
+            <PostActions postId={post.id} likes={numberOfLikes} comments={commentCount} likedByViewer={post.likedByViewer} commentsEnabled={post.commentsEnabled && !alwaysShowComments} onCommentsClick={() => setShowComments((visible) => !visible)} />
+            {post.commentsEnabled && (alwaysShowComments || showComments) && <div ref={commentsRef}><PostComments postId={post.id} onCommentCountChange={setCommentCount} /></div>}
+
+            {editOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby={`edit-post-title-${post.id}`}>
+                    <div className="w-full max-w-lg border border-neutral-800 bg-neutral-950 p-5 text-foreground shadow-2xl">
+                        <h2 id={`edit-post-title-${post.id}`} className="text-base font-semibold">Edit post</h2>
+                        <Textarea
+                            value={editContent}
+                            onChange={(event) => setEditContent(event.target.value)}
+                            className="mt-4 min-h-32 resize-y rounded-none border border-neutral-800 bg-neutral-900"
+                            disabled={isSaving}
+                            autoFocus
+                        />
+                        {modalError && <p className="mt-2 text-sm text-destructive">{modalError}</p>}
+                        <div className="mt-4 flex justify-end gap-2">
+                            <button type="button" onClick={() => setEditOpen(false)} disabled={isSaving} className="border border-neutral-800 px-3 py-2 text-sm hover:bg-neutral-900 disabled:opacity-50">Cancel</button>
+                            <button type="button" onClick={() => void handleEdit()} disabled={isSaving || !editContent.trim() || editContent.trim() === displayedContent} className="border border-neutral-800 bg-foreground px-3 py-2 text-sm text-background hover:bg-foreground/90 disabled:opacity-50">{isSaving ? "Saving..." : "Save changes"}</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {deleteOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby={`delete-post-title-${post.id}`}>
+                    <div className="w-full max-w-md border border-neutral-800 bg-neutral-950 p-5 text-foreground shadow-2xl">
+                        <h2 id={`delete-post-title-${post.id}`} className="text-base font-semibold">Delete post?</h2>
+                        <p className="mt-2 text-sm text-muted-foreground">This action cannot be undone.</p>
+                        {modalError && <p className="mt-2 text-sm text-destructive">{modalError}</p>}
+                        <div className="mt-5 flex justify-end gap-2">
+                            <button type="button" onClick={() => setDeleteOpen(false)} disabled={isSaving} className="border border-neutral-800 px-3 py-2 text-sm hover:bg-neutral-900 disabled:opacity-50">Cancel</button>
+                            <button type="button" onClick={() => void handleDelete()} disabled={isSaving} className="border border-destructive bg-destructive px-3 py-2 text-sm text-destructive-foreground hover:bg-destructive/90 disabled:opacity-50">{isSaving ? "Deleting..." : "Delete post"}</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {reportOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby={`report-post-title-${post.id}`}>
+                    <div className="w-full max-w-md border border-neutral-800 bg-neutral-950 p-5 text-foreground shadow-2xl">
+                        <h2 id={`report-post-title-${post.id}`} className="text-base font-semibold">Report post</h2>
+                        <p className="mt-2 text-sm text-muted-foreground">Tell us why this post should be reviewed.</p>
+                        <Textarea
+                            value={reportReason}
+                            onChange={(event) => setReportReason(event.target.value)}
+                            placeholder="Reason for reporting..."
+                            className="mt-4 min-h-24 resize-y rounded-none border border-neutral-800 bg-neutral-900"
+                            disabled={isSaving}
+                            autoFocus
+                        />
+                        {modalError && <p className="mt-2 text-sm text-destructive">{modalError}</p>}
+                        <div className="mt-4 flex justify-end gap-2">
+                            <button type="button" onClick={() => setReportOpen(false)} disabled={isSaving} className="rounded-none border border-neutral-800 px-3 py-2 text-sm hover:bg-neutral-900 disabled:opacity-50">Cancel</button>
+                            <button type="button" onClick={() => void handleReport()} disabled={isSaving || !reportReason.trim()} className="rounded-none border border-neutral-800 bg-foreground px-3 py-2 text-sm text-background hover:bg-foreground/90 disabled:opacity-50">{isSaving ? "Submitting..." : "Submit report"}</button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </Card>
     )
 }

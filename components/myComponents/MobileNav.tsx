@@ -3,6 +3,7 @@
 import { Bell, House, MessageSquare, Settings, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useUnreadCounts } from "./UnreadCountsProvider";
 
 const navItems = [
     { id: 1, title: "Messages", href: "/messages", icon: MessageSquare },
@@ -17,6 +18,7 @@ const rainbowClass = "stroke-[url(#rainbow-gradient)] drop-shadow-[0_0_8px_rgba(
 
 const MobileNav = () => {
     const pathname = usePathname(); 
+    const { notifications, messages, posts, markNotificationsRead, markMessagesRead, markPostsRead } = useUnreadCounts();
 
     // إخفاء المكون إذا كان المسار غير مدرج بالقائمة
     if (!allowedRoutes.includes(pathname)) return null;
@@ -52,12 +54,23 @@ const MobileNav = () => {
 
                     return (
                         <li key={item.id}>
-                            <Link href={item.href} className="p-2 flex items-center justify-center">
+                            <Link
+                                href={item.href}
+                                onClick={() => {
+                                    if (item.href === "/notifications") markNotificationsRead();
+                                    if (item.href === "/messages") markMessagesRead();
+                                    if (item.href === "/") markPostsRead();
+                                }}
+                                className="relative p-2 flex items-center justify-center"
+                            >
                                 <Icon 
                                     className={isActive ? rainbowClass : "text-muted-foreground hover:text-foreground transition-colors"} 
                                     height={25} 
                                     width={25} 
                                 />
+                                {item.title === "Notifications" && notifications > 0 && <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-white text-[10px] font-semibold leading-none text-black">{notifications > 99 ? "99+" : notifications}</span>}
+                                {item.title === "Messages" && messages > 0 && <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-white text-[10px] font-semibold leading-none text-black">{messages > 99 ? "99+" : messages}</span>}
+                                {item.title === "Feeds" && posts > 0 && <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-white text-[10px] font-semibold leading-none text-black">{posts > 99 ? "99+" : posts}</span>}
                             </Link>
                         </li>
                     );

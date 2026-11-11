@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { BlurFade } from '../ui/blur-fade';
 import { motion } from 'framer-motion';
 import { useAnimatedTheme } from '@/hooks/useAnimatedTheme'; 
+import { useUnreadCounts } from './UnreadCountsProvider';
 
 const navItems = [
     { id: 1, title: "Feeds", href: "/", icon: House },
@@ -22,6 +23,7 @@ const Navigations = () => {
     const pathname = usePathname();
     
     const { isDark, toggleTheme } = useAnimatedTheme("circle", 450);
+    const { notifications, messages, posts, markNotificationsRead, markMessagesRead, markPostsRead } = useUnreadCounts();
 
     return (
         <ul className="navContainer flex flex-col gap-1 font-medium text-muted-foreground text-sm w-fit sm:w-full" onMouseLeave={() => setHoveredId(null)}>
@@ -35,6 +37,11 @@ const Navigations = () => {
                     <BlurFade key={item.id} delay={0.05 + idx * 0.05} inView>
                         <Link
                             href={item.href}
+                            onClick={() => {
+                                if (item.href === "/notifications") markNotificationsRead();
+                                if (item.href === "/messages") markMessagesRead();
+                                if (item.href === "/") markPostsRead();
+                            }}
                             onMouseEnter={() => setHoveredId(item.id)}
                             className={twMerge(
                                 "relative flex px-3 py-2 gap-2 rounded-sm items-center transition-colors duration-200 sm:w-full z-10",
@@ -53,6 +60,9 @@ const Navigations = () => {
                             <p className='hidden md:flex'>
                                 {item.title}
                             </p>
+                            {item.title === "Notifications" && notifications > 0 && <span className="ml-auto flex size-5 items-center justify-center rounded-full bg-white text-[10px] font-semibold leading-none text-black">{notifications > 99 ? "99+" : notifications}</span>}
+                            {item.title === "Messages" && messages > 0 && <span className="ml-auto flex size-5 items-center justify-center rounded-full bg-white text-[10px] font-semibold leading-none text-black">{messages > 99 ? "99+" : messages}</span>}
+                            {item.title === "Feeds" && posts > 0 && <span className="ml-auto flex size-5 items-center justify-center rounded-full bg-white text-[10px] font-semibold leading-none text-black">{posts > 99 ? "99+" : posts}</span>}
                         </Link>
                     </BlurFade>
                 )

@@ -51,10 +51,36 @@ function mapRecord(record: Record<string, unknown>, collection: string): Backend
     }
 }
 
+function mapPostRecord(record: Record<string, unknown>): BackendRecord {
+    const mapped = mapRecord(record, "posts")
+    const profile = [record.author_profile, record.profiles, record.author]
+        .map((value) => Array.isArray(value) ? value[0] : value)
+        .find((value): value is Record<string, unknown> => (
+            typeof value === "object" && value !== null
+        ))
+    if (profile) {
+        const mappedProfile = mapRecord(profile, "users")
+        mapped.expand = { author: mappedProfile }
+        mapped.author_profile = mappedProfile
+    }
+
+    return mapped
+}
+
 function databaseCollection(name: string) {
     if (name === "users") return "profiles"
     if (name === "post") return "post_interactions"
     return name
+}
+
+function toBackendError(error: unknown, fallback: string): Error {
+    if (error instanceof Error && error.message) return error
+    if (typeof error === "string" && error.length > 0) return new Error(error)
+    if (error && typeof error === "object") {
+        const message = (error as { message?: unknown }).message
+        if (typeof message === "string" && message.length > 0) return new Error(message)
+    }
+    return new Error(fallback)
 }
 
 function databaseValues(name: string, values: Record<string, unknown>) {
@@ -372,16 +398,21 @@ export const backend = {
         return {
             async getFullList<T = BackendRecord>(options?: Record<string, any>) {
                 const select = name === "posts"
-                    ? "*, profiles(avatar_url, full_name, username)"
+                    ? `*,
+                       author:profiles(*)`
                     : name === "comments"
                         ? "*, profiles(avatar_url, full_name, username)"
                         : "*"
-                const { data, error } = await (client as any).from(table).select(select)
-                if (error) throw error
+                let query = (client as any).from(table).select(select)
+                for (const condition of options?.not ?? []) {
+                    query = query.not(condition.column, condition.operator, condition.value)
+                }
+                const { data, error } = await query
+                if (error) throw toBackendError(error, `Unable to load ${table}.`)
                 let records: BackendRecord[] = (data as Record<string, unknown>[] ?? []).map((record: Record<string, unknown>) => {
-                    const mapped = mapRecord(record, name)
+                    const mapped = name === "posts" ? mapPostRecord(record) : mapRecord(record, name)
                     const profile = record.profiles as Record<string, unknown> | null | undefined
-                    if (profile) {
+                    if (profile && name !== "posts") {
                         mapped.expand = {
                             author: mapRecord(profile, "users"),
                         }
@@ -408,7 +439,7 @@ export const backend = {
             },
             async getOne<T = BackendRecord>(id: string, ..._args: unknown[]) {
                 const { data, error } = await client.from(table).select("*").eq("id", id).single()
-                if (error) throw error
+                if (error) throw toBackendError(error, `Unable to load ${table}.`)
                 return mapRecord(data, name) as T
             },
             async getFirstListItem<T = BackendRecord>(..._args: unknown[]) {
@@ -420,7 +451,7 @@ export const backend = {
             async create<T = BackendRecord>(values: Record<string, any> | FormData, ..._args: unknown[]) {
                 if (values instanceof FormData) throw new Error("File uploads are only supported when updating a user profile.")
                 const { data, error } = await client.from(table).insert(databaseValues(name, values)).select().single()
-                if (error) throw error
+                if (error) throw toBackendError(error, `Unable to create ${table}.`)
                 void createNotificationsForRecord(name, values, data)
                 return mapRecord(data, name) as T
             },
@@ -443,7 +474,7 @@ export const backend = {
                                 contentType: file.type || "application/octet-stream",
                                 upsert: false,
                             })
-                        if (uploadError) throw uploadError
+                        if (uploadError) throw toBackendError(uploadError, "Unable to upload this file.")
 
                         const { data: publicUrl } = client.storage.from("media").getPublicUrl(path)
                         updateValues[field === "avatar" ? "avatar_url" : "cover_url"] = publicUrl.publicUrl
@@ -455,15 +486,32 @@ export const backend = {
                 }
 
                 const { data, error } = await client.from(table).update(updateValues).eq("id", id).select().single()
-                if (error) throw error
+                if (error) throw toBackendError(error, `Unable to update ${table}.`)
                 return mapRecord(data, name) as T
             },
             async delete(id: string, ..._args: unknown[]) {
                 const { error } = await client.from(table).delete().eq("id", id)
-                if (error) throw error
+                if (error) throw toBackendError(error, `Unable to delete ${table}.`)
             },
-            subscribe(_event: string, _callback: (event: any) => void) {
-                return Promise.resolve(() => {})
+            subscribe(event: string, callback: (event: any) => void) {
+                const channel = client
+                    .channel(`backend:${name}:${crypto.randomUUID()}`)
+                    .on(
+                        "postgres_changes",
+                        {
+                            event: event === "*" ? "*" : event,
+                            schema: "public",
+                            table,
+                        } as any,
+                        callback
+                    )
+                    .subscribe()
+
+                return new Promise<() => void>((resolve) => {
+                    resolve(() => {
+                        void client.removeChannel(channel)
+                    })
+                })
             },
         }
     },

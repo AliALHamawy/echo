@@ -60,7 +60,7 @@ const Page = () => {
 
             <div className="flex flex-col w-full items-center justify-start p-4 py-2">
                 <Suspense fallback={<SearchSkeleton />}>
-                    {res === "people" ? <SearchRes query={query} /> : <SearchPostsRes />}
+                    {res === "people" ? <SearchRes query={query} /> : <SearchPostsRes query={query} />}
                 </Suspense>
             </div>
         </div>

@@ -269,7 +269,9 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
       )}
 
       <div className="flex flex-col border-t border-border">
-        {showPostsSkeleton ? <ProfilePostsSkeleton /> : posts.map((post) => <MyCard key={post.id} post={post} onPostChanged={() => void loadPosts()} />)}
+        {showPostsSkeleton ? <ProfilePostsSkeleton /> : posts.map((post) => (
+          <MyCard key={post.id} post={post} onPostChanged={() => void loadPosts()} />
+        ))}
       </div>
     </div>
   )
