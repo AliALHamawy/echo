@@ -1,31 +1,36 @@
 "use client"
-import ApperanceSettings from "@/components/myComponents/ApperanceSettings";
-import GeneralSettings from "@/components/myComponents/GeneralSettings";
-import NotificationsSettings from "@/components/myComponents/NotificationsSettings";
-import SecuritySettings from "@/components/myComponents/SecuritySettings";
-import { Button } from "@/components/ui/button";
-import { backend } from "@/lib/backend";
-import { applyTheme, type ThemePreference } from "@/lib/theme";
-import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useState } from 'react'
-import { twMerge } from 'tailwind-merge';
 
-type FilterTab = "General" | "Apperance" | "Notifications" | "Security";
+import ApperanceSettings from "@/components/myComponents/ApperanceSettings"
+import GeneralSettings from "@/components/myComponents/GeneralSettings"
+import NotificationsSettings from "@/components/myComponents/NotificationsSettings"
+import SecuritySettings from "@/components/myComponents/SecuritySettings"
+import { Button } from "@/components/ui/button"
+import { backend } from "@/lib/backend"
+import { applyDisplayPreferences, type ThemePreference } from "@/lib/theme"
+import { toast } from "@/lib/toast"
+import { getErrorMessage } from "@/lib/posts"
+import { AnimatePresence, motion } from "framer-motion"
+import { useEffect, useState } from "react"
+import { twMerge } from "tailwind-merge"
+
+type FilterTab = "General" | "Apperance" | "Notifications" | "Security"
+
+type NotificationSettings = {
+  enabled: boolean
+  messages: boolean
+  mentions: boolean
+  comments: boolean
+  interactions: boolean
+}
 
 type SettingsState = {
   accountPrivacy: string
   followRequests: string
   country: string
-  theme: string
+  theme: ThemePreference
   reducedMotion: boolean
   compactFeed: boolean
-  notifications: {
-    enabled: boolean
-    messages: boolean
-    mentions: boolean
-    comments: boolean
-    interactions: boolean
-  }
+  notifications: NotificationSettings
 }
 
 const defaultSettings: SettingsState = {
@@ -44,142 +49,195 @@ const defaultSettings: SettingsState = {
   },
 }
 
+const isThemePreference = (value: unknown): value is ThemePreference =>
+  value === "light" || value === "dark" || value === "system"
+
+function isNotificationSettings(value: unknown): value is Partial<NotificationSettings> {
+  return typeof value === "object" && value !== null
+}
+
+function normalizeSettings(raw: unknown): SettingsState {
+  const source = (raw && typeof raw === "object" ? raw : {}) as Partial<SettingsState>
+  return {
+    accountPrivacy: typeof source.accountPrivacy === "string" ? source.accountPrivacy : defaultSettings.accountPrivacy,
+    followRequests: typeof source.followRequests === "string" ? source.followRequests : defaultSettings.followRequests,
+    country: typeof source.country === "string" ? source.country : defaultSettings.country,
+    theme: isThemePreference(source.theme) ? source.theme : defaultSettings.theme,
+    reducedMotion: typeof source.reducedMotion === "boolean" ? source.reducedMotion : defaultSettings.reducedMotion,
+    compactFeed: typeof source.compactFeed === "boolean" ? source.compactFeed : defaultSettings.compactFeed,
+    notifications: {
+      ...defaultSettings.notifications,
+      ...(isNotificationSettings(source.notifications) ? source.notifications : {}),
+    },
+  }
+}
+
 const Settings = () => {
-  const [tab, setTab] = useState<FilterTab>("General");
-  const [settings, setSettings] = useState<SettingsState>(defaultSettings);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState("");
+  const [tab, setTab] = useState<FilterTab>("General")
+  const [settings, setSettings] = useState<SettingsState>(defaultSettings)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
 
   useEffect(() => {
-    const loadSettings = async () => {
-      await Promise.resolve();
-      const userSettings = backend.authStore.record?.settings as Partial<SettingsState> | undefined;
-      setSettings({
-        ...defaultSettings,
-        ...userSettings,
-        notifications: {
-          ...defaultSettings.notifications,
-          ...userSettings?.notifications,
-        },
-      });
-      setIsLoading(false);
-    };
+    let active = true
 
-    void loadSettings();
-  }, []);
+    const loadSettings = async () => {
+      try {
+        const record = await backend.authStore.load()
+        if (!active) return
+        const normalized = normalizeSettings(record?.settings)
+        setSettings(normalized)
+        applyDisplayPreferences(normalized)
+      } catch (error) {
+        console.error("Unable to load settings:", error)
+        if (!active) return
+        toast.error("Unable to load settings", getErrorMessage(error, "Please try again."))
+      } finally {
+        if (active) setIsLoading(false)
+      }
+    }
+
+    void loadSettings()
+    return () => {
+      active = false
+    }
+  }, [])
 
   const updateSetting = <K extends keyof SettingsState>(key: K, value: SettingsState[K]) => {
-    setSettings((current) => ({ ...current, [key]: value }));
-    if (key === "theme") {
-      applyTheme(value as ThemePreference);
-    }
-    setSaved(false);
-  };
+    setSettings((current) => {
+      const next = { ...current, [key]: value }
+      applyDisplayPreferences(next)
+      return next
+    })
+    setSaved(false)
+  }
 
   const saveSettings = async () => {
-    const user = backend.authStore.record;
+    const user = backend.authStore.record
     if (!user) {
-      setError("You must be signed in to save settings.");
-      return;
+      toast.error("You must be signed in to save settings.")
+      return
     }
 
-    setError("");
-    setSaved(false);
-    setIsSaving(true);
+    setSaved(false)
+    setIsSaving(true)
 
     try {
-      const updatedUser = await backend.collection("users").update(user.id, { settings });
-      backend.authStore.save(backend.authStore.token, updatedUser);
-      setSaved(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to save settings.");
+      const updatedUser = await backend.collection("users").update(user.id, {
+        settings,
+        country: settings.country,
+        accountPrivacy: settings.accountPrivacy,
+        followRequests: settings.followRequests === "requires_approval" ? "approval" : "direct",
+        reducedMotion: settings.reducedMotion,
+        compactFeed: settings.compactFeed,
+        allowMessages: settings.notifications.enabled && settings.notifications.messages,
+        allowMentions: settings.notifications.enabled && settings.notifications.mentions,
+        allowComments: settings.notifications.enabled && settings.notifications.comments,
+        allowInteractions: settings.notifications.enabled && settings.notifications.interactions,
+      })
+      backend.authStore.save(backend.authStore.token, updatedUser)
+      setSaved(true)
+      toast.success("Settings saved", "Your preferences have been updated.")
+    } catch (error) {
+      console.error("Unable to save settings:", error)
+      toast.error("Unable to save settings", getErrorMessage(error, "Please try again."))
     } finally {
-      setIsSaving(false);
+      setIsSaving(false)
     }
-  };
+  }
 
   return (
-    <>
-      <div className='flex flex-col justify-center items-center py-10 px-4'>
-        <div className='max-w-168.75 w-full flex flex-col gap-4'>
-          <div className="flex flex-col">
-            <span className="text-xl font-bold">Settings</span>
-            <span className="text-xs text-muted-foreground">Manage your account preferences and app configurations.</span>
-          </div>
-          <div className="flex rounded-2xl p-1 border border-muted w-fit  bg-background">
-            {(["General", "Apperance", "Notifications", "Security"] as FilterTab[]).map((myTab) => {
-              const isActive = tab === myTab;
-              return (
-                <button
-                  key={myTab}
-                  onClick={() => setTab(myTab)}
-                  className={twMerge(
-                    "relative text-sm px-3 py-1 rounded-xl transition-colors duration-200 capitalize select-none font-medium z-10",
-                    isActive ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <span className="relative z-10">
-                    {myTab === "General" ? "General" : myTab}
-                  </span>
+    <div className="flex flex-col justify-center items-center py-10 px-4">
+      <div className="max-w-168.75 w-full flex flex-col gap-4">
+        <div className="flex flex-col">
+          <span className="text-xl font-bold">Settings</span>
+          <span className="text-xs text-muted-foreground">
+            Manage your account preferences and app configurations.
+          </span>
+        </div>
 
-                  {isActive && (
-                    <motion.div
-                      layoutId={`settings-active-pill`}
-                      className="absolute inset-0 bg-foreground rounded-xl z-0"
-                      transition={{
-                        type: "spring",
-                        stiffness: 380,
-                        damping: 30,
-                      }}
+        <div className="flex rounded-2xl p-1 border border-muted w-fit bg-background">
+          {(["General", "Apperance", "Notifications", "Security"] as FilterTab[]).map((myTab) => {
+            const isActive = tab === myTab
+            return (
+              <button
+                key={myTab}
+                onClick={() => setTab(myTab)}
+                className={twMerge(
+                  "relative text-sm px-3 py-1 rounded-xl transition-colors duration-200 capitalize select-none font-medium z-10",
+                  isActive ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <span className="relative z-10">{myTab}</span>
+                {isActive && (
+                  <motion.div
+                    layoutId="settings-active-pill"
+                    className="absolute inset-0 bg-foreground rounded-xl z-0"
+                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                  />
+                )}
+              </button>
+            )
+          })}
+        </div>
+
+        {isLoading ? (
+          <p className="text-sm text-muted-foreground">Loading settings...</p>
+        ) : (
+          <AnimatePresence mode="wait">
+            <span className="text-xs uppercase text-muted-foreground m-0 p-0">{tab}</span>
+            {tab === "Security" ? (
+              <SecuritySettings key="security" />
+            ) : (
+              <div className="flex flex-col w-full border border-neutral-800" key="settings">
+                <motion.div className="flex flex-col w-full divide-y divide-neutral-800">
+                  {tab === "General" && (
+                    <GeneralSettings
+                      accountPrivacy={settings.accountPrivacy}
+                      followRequests={settings.followRequests}
+                      country={settings.country}
+                      onAccountPrivacyChange={(value) => updateSetting("accountPrivacy", value)}
+                      onFollowRequestsChange={(value) => updateSetting("followRequests", value)}
+                      onCountryChange={(value) => updateSetting("country", value)}
                     />
                   )}
-                </button>
-              );
-            })}
-          </div>
-          {isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading settings...</p>
-          ) : <AnimatePresence mode="wait">
-            <span className="text-xs uppercase text-muted-foreground m-0 p-0 ">{tab}</span>
-            {tab === "Security" ?( <SecuritySettings key="security" />):(
-  <div className="flex flex-col w-full border border-muted" key="settings">
-              <motion.div className="flex flex-col w-full divide-y divide-border">
-                {tab === "General" && <GeneralSettings
-                  accountPrivacy={settings.accountPrivacy}
-                  followRequests={settings.followRequests}
-                  country={settings.country}
-                  onAccountPrivacyChange={(value) => updateSetting("accountPrivacy", value)}
-                  onFollowRequestsChange={(value) => updateSetting("followRequests", value)}
-                  onCountryChange={(value) => updateSetting("country", value)}
-                />}
-                {tab === "Apperance" && <ApperanceSettings
-                  theme={settings.theme}
-                  reducedMotion={settings.reducedMotion}
-                  compactFeed={settings.compactFeed}
-                  onThemeChange={(value) => updateSetting("theme", value)}
-                  onReducedMotionChange={(value) => updateSetting("reducedMotion", value)}
-                  onCompactFeedChange={(value) => updateSetting("compactFeed", value)}
-                />}
-                {tab === "Notifications" && <NotificationsSettings
-                  notifications={settings.notifications}
-                  onChange={(key, value) => updateSetting("notifications", { ...settings.notifications, [key]: value })}
-                />}
-                <div className="flex items-center justify-end gap-3 m-3">
-                  {saved && <span className="text-xs text-muted-foreground">Saved</span>}
-                  <Button onClick={() => void saveSettings()} disabled={isSaving} className="w-25 rounded-none text-xs">
-                    {isSaving ? "Saving..." : "Save changes"}
-                  </Button>
-                </div>
-              </motion.div>
-            </div>
-)}
-          </AnimatePresence>}
-          {error && <p className="text-sm text-destructive">{error}</p>}
-        </div>
+                  {tab === "Apperance" && (
+                    <ApperanceSettings
+                      theme={settings.theme}
+                      reducedMotion={settings.reducedMotion}
+                      compactFeed={settings.compactFeed}
+                      onThemeChange={(value) => updateSetting("theme", value as ThemePreference)}
+                      onReducedMotionChange={(value) => updateSetting("reducedMotion", value)}
+                      onCompactFeedChange={(value) => updateSetting("compactFeed", value)}
+                    />
+                  )}
+                  {tab === "Notifications" && (
+                    <NotificationsSettings
+                      notifications={settings.notifications}
+                      onChange={(key, value) =>
+                        updateSetting("notifications", { ...settings.notifications, [key]: value })
+                      }
+                    />
+                  )}
+                  <div className="flex items-center justify-end gap-3 m-3">
+                    {saved && <span className="text-xs text-muted-foreground">Saved</span>}
+                    <Button
+                      onClick={() => void saveSettings()}
+                      disabled={isSaving}
+                      className="w-25 rounded-none text-xs"
+                    >
+                      {isSaving ? "Saving..." : "Save changes"}
+                    </Button>
+                  </div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>
+        )}
       </div>
-    </>
+    </div>
   )
 }
+
 export default Settings

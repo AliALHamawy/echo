@@ -93,7 +93,10 @@ const QuickPost = ({ onPostCreated }: QuickPostProps) => {
     const [activeMentionIndex, setActiveMentionIndex] = useState(0);
     const [cursorPosition, setCursorPosition] = useState(0);
     const [mentionPosition, setMentionPosition] = useState<MentionPosition>({ top: 0, left: 0 });
-    const [visibility, setVisibility] = useState("public");
+    const [visibility, setVisibility] = useState(() => {
+        const settings = backend.authStore.record?.settings as { accountPrivacy?: string } | undefined;
+        return settings?.accountPrivacy && settings.accountPrivacy !== "public" ? "followers" : "public";
+    });
     const [commentsEnabled, setCommentsEnabled] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState("");
@@ -237,10 +240,14 @@ const QuickPost = ({ onPostCreated }: QuickPostProps) => {
         setIsSubmitting(true)
 
         try {
+            const settings = user.settings as { accountPrivacy?: string } | undefined;
+            const postVisibility = settings?.accountPrivacy && settings.accountPrivacy !== "public" && visibility === "public"
+                ? "followers"
+                : visibility;
             await backend.collection("posts").create({
                 author: user.id,
                 content: content.trim(),
-                visibility,
+                visibility: postVisibility,
                 commentsEnabled,
             })
             setContent("")

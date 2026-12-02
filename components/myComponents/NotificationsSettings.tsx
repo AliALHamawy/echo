@@ -20,16 +20,16 @@ const NotificationsSettings = ({ notifications, onChange }: NotificationsSetting
           <Switch checked={notifications.enabled} onCheckedChange={(value) => onChange("enabled", value)} />
         </SettibgCard>
         <SettibgCard labelHeading="Messages" labelDescription="Direct messages from people you follow.">
-          <Switch checked={notifications.messages} onCheckedChange={(value) => onChange("messages", value)} />
+          <Switch checked={notifications.messages} disabled={!notifications.enabled} onCheckedChange={(value) => onChange("messages", value)} />
         </SettibgCard>
         <SettibgCard labelHeading="Mentions" labelDescription="When someone mentions you in a post.">
-          <Switch checked={notifications.mentions} onCheckedChange={(value) => onChange("mentions", value)} />
+          <Switch checked={notifications.mentions} disabled={!notifications.enabled} onCheckedChange={(value) => onChange("mentions", value)} />
         </SettibgCard>
         <SettibgCard labelHeading="Comments" labelDescription="MaReplies to your posts and threads.">
-          <Switch checked={notifications.comments} onCheckedChange={(value) => onChange("comments", value)} />
+          <Switch checked={notifications.comments} disabled={!notifications.enabled} onCheckedChange={(value) => onChange("comments", value)} />
         </SettibgCard>
         <SettibgCard labelHeading="Interactions" labelDescription="Likes, reposts, and new followers.">
-          <Switch checked={notifications.interactions} onCheckedChange={(value) => onChange("interactions", value)} />
+          <Switch checked={notifications.interactions} disabled={!notifications.enabled} onCheckedChange={(value) => onChange("interactions", value)} />
         </SettibgCard>
       </div>
     </>

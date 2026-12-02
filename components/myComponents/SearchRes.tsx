@@ -83,7 +83,7 @@ export default function SearchRes({ query, onSelect }: SearchResProps) {
         router.push(`/profile/${user.id}`)
     }
 
-    if (showSkeleton) return <SearchSkeleton />
+    if (showSkeleton) return <SearchSkeleton variant="people" />
     if (error) return <p className="text-sm text-destructive">{error}</p>
     if (users.length === 0) return <p className="text-sm text-muted-foreground">No matching users.</p>
 

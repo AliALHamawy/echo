@@ -127,7 +127,7 @@ const MyCard = ({ post, onPostChanged, onPostDeleted, alwaysShowComments = false
     };
 
     return (
-        <Card className="rounded-none p-5 bg-transparent border border-border transition-[0.3s] hover:border-foreground/15 outline-none">
+        <Card className="post-card rounded-none p-5 bg-transparent border border-border transition-[0.3s] hover:border-foreground/15 outline-none">
             <div className="flex justify-between items-center">
                 <div className="flex justify-start items-center gap-3">
                     <Link

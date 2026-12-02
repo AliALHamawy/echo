@@ -2,12 +2,15 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { getNotInterestedAuthorIds } from "@/lib/preferences";
+import { getNotificationPreferences, isNotificationEnabled } from "@/lib/notification-preferences";
+import { getErrorMessage } from "@/lib/posts";
+import { toast } from "@/lib/toast";
 import { AtSign, FileText, Heart, MessageSquare } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { AnimatePresence, motion } from "framer-motion";
 
-export type NotificationType = "follow" | "comment" | "mention" | "like" | "post";
+export type NotificationType = "follow" | "follow_request" | "comment" | "mention" | "like" | "post";
 
 export interface NotificationItem {
   id: string;
@@ -22,11 +25,14 @@ export interface NotificationItem {
   time: string;
   isUnread: boolean;
   followingState?: boolean;
+  followRequestId?: string;
+  requesterId?: string;
+  createdAt: string;
 }
 
 interface NotificationRecord {
   id: string;
-  type: NotificationType;
+  type: Exclude<NotificationType, "follow_request">;
   read: boolean;
   created_at: string;
   actor:
@@ -43,8 +49,15 @@ interface NotificationRecord {
     | null;
 }
 
+interface FollowRequestRecord {
+  id: string;
+  requester_id: string;
+  created_at: string;
+}
+
 const notificationActionText: Record<NotificationType, string> = {
   follow: "started following you",
+  follow_request: "requested to follow you",
   comment: "commented on your post",
   mention: "mentioned you in a post",
   like: "liked your post",
@@ -84,31 +97,60 @@ const mapNotification = (record: NotificationRecord): NotificationItem => {
     time: formatNotificationTime(record.created_at),
     isUnread: !record.read,
     followingState: false,
+    createdAt: record.created_at,
   };
 };
 
 interface ReturnedElementProps {
   item: NotificationItem;
   onToggleFollow: (id: string) => void;
+  onRespondToFollowRequest: (item: NotificationItem, accept: boolean) => void;
+  busyRequestId: string | null;
 }
 
 type FilterTab = "all" | "unreaded" | "mentions";
 
-const ReturnedElement = ({ item, onToggleFollow }: ReturnedElementProps) => {
+const ReturnedElement = ({
+  item,
+  onToggleFollow,
+  onRespondToFollowRequest,
+  busyRequestId,
+}: ReturnedElementProps) => {
   switch (item.type) {
     case "follow":
       return (
         <button
           onClick={() => onToggleFollow(item.id)}
           className={twMerge(
-            "px-3.5 py-1 rounded-full text-xs font-medium transition-all duration-200 select-none shrink-0",
+            "px-3.5 py-1 rounded-full text-xs font-medium transition-all duration-200 select-none shrink-0 border-0",
             item.followingState
               ? "bg-secondary text-secondary-foreground hover:bg-secondary/80"
-              : "border border-border bg-transparent text-foreground hover:bg-accent"
+              : "bg-transparent text-foreground hover:bg-accent"
           )}
         >
           {item.followingState ? "Following" : "Follow"}
         </button>
+      );
+    case "follow_request":
+      return (
+        <div className="flex shrink-0 gap-2">
+          <button
+            type="button"
+            disabled={busyRequestId !== null}
+            onClick={() => onRespondToFollowRequest(item, false)}
+            className="px-3.5 py-1 rounded-none text-xs font-medium border-0 bg-transparent text-foreground hover:bg-accent disabled:opacity-60"
+          >
+            Decline
+          </button>
+          <button
+            type="button"
+            disabled={busyRequestId !== null}
+            onClick={() => onRespondToFollowRequest(item, true)}
+            className="px-3.5 py-1 rounded-none text-xs font-medium border-0 bg-foreground text-background hover:bg-foreground/90 disabled:opacity-60"
+          >
+            Accept
+          </button>
+        </div>
       );
     case "mention":
       return (
@@ -143,7 +185,9 @@ const Notifications = () => {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [activeFilter, setActiveFilter] = useState<FilterTab>("all");
   const [userId, setUserId] = useState<string | null>(null);
+  const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
   const layoutId = useId();
+  const notificationUserId = useRef<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -160,7 +204,15 @@ const Notifications = () => {
         return;
       }
 
+      notificationUserId.current = user.id;
       const notInterestedAuthorIds = await getNotInterestedAuthorIds(user.id);
+      const { data: profileSettings, error: settingsError } = await supabase
+        .from("profiles")
+        .select("settings")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (settingsError) console.error("Unable to load notification settings:", settingsError);
+      const notificationPreferences = getNotificationPreferences(profileSettings?.settings);
       let notificationsQuery = supabase
         .from("notifications")
         .select(
@@ -178,23 +230,92 @@ const Notifications = () => {
         return;
       }
 
+      const { data: requests, error: requestsError } = await supabase
+        .from("follow_requests")
+        .select("id, requester_id, created_at")
+        .eq("target_id", user.id)
+        .eq("status", "pending")
+        .order("created_at", { ascending: false });
+
+      if (requestsError) {
+        console.error("Unable to load follow request notifications:", requestsError);
+        toast.error("Unable to load follow requests", getErrorMessage(requestsError, "Please try again."));
+        return;
+      }
+
+      const requesterIds = [...new Set((requests ?? []).map((request) => request.requester_id))];
+      const { data: requesterProfiles, error: requesterProfilesError } = requesterIds.length
+        ? await supabase
+          .from("profiles")
+          .select("id, full_name, username, avatar_url")
+          .in("id", requesterIds)
+        : { data: [], error: null };
+
+      if (requesterProfilesError) {
+        console.error("Unable to load follow request profiles:", requesterProfilesError);
+        toast.error("Unable to load follow requests", getErrorMessage(requesterProfilesError, "Please try again."));
+        return;
+      }
+
       if (isMounted) {
         setUserId(user.id);
-        setNotifications((data as NotificationRecord[]).map(mapNotification));
+        const activityNotifications = (data as NotificationRecord[])
+          .filter((record) => isNotificationEnabled(record.type, notificationPreferences))
+          .map(mapNotification);
+        const profilesById = new Map((requesterProfiles ?? []).map((profile) => [profile.id, profile]));
+        const requestNotifications: NotificationItem[] = (requests as FollowRequestRecord[] ?? []).map((request) => {
+          const profile = profilesById.get(request.requester_id);
+          const name = profile?.full_name || profile?.username || "Echo user";
+          return {
+            id: `follow-request:${request.id}`,
+            type: "follow_request",
+            followRequestId: request.id,
+            requesterId: request.requester_id,
+            user: {
+              name,
+              initials: name.slice(0, 2).toUpperCase(),
+              avatar: profile?.avatar_url ?? undefined,
+            },
+            actionText: notificationActionText.follow_request,
+            time: formatNotificationTime(request.created_at),
+            isUnread: true,
+            createdAt: request.created_at,
+          };
+        });
+
+        setNotifications([...activityNotifications, ...requestNotifications]
+          .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()));
       }
     };
 
-    void loadNotifications();
     const channel = supabase
-      .channel(`notifications:${userId ?? "current"}`)
+      .channel("notifications:current")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, (payload) => {
-        if (payload.new.user_id === user.id) void loadNotifications();
+        if (payload.new.user_id === notificationUserId.current) void loadNotifications();
       })
       .subscribe();
+
+    let followRequestChannel: ReturnType<typeof supabase.channel> | undefined;
+    void loadNotifications().then(() => {
+      const currentUserId = notificationUserId.current;
+      if (!currentUserId || !isMounted) return;
+
+      followRequestChannel = supabase
+        .channel(`follow-requests:${currentUserId}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "follow_requests" }, (payload) => {
+          const newTargetId = (payload.new as { target_id?: string }).target_id;
+          const oldTargetId = (payload.old as { target_id?: string }).target_id;
+          if (newTargetId === currentUserId || oldTargetId === currentUserId) {
+            void loadNotifications();
+          }
+        })
+        .subscribe();
+    });
 
     return () => {
       isMounted = false;
       void supabase.removeChannel(channel);
+      if (followRequestChannel) void supabase.removeChannel(followRequestChannel);
     };
   }, []);
 
@@ -219,8 +340,44 @@ const Notifications = () => {
     );
   };
 
+  const respondToFollowRequest = async (item: NotificationItem, accept: boolean) => {
+    if (!userId || !item.followRequestId || !item.requesterId || busyRequestId) return;
+    setBusyRequestId(item.followRequestId);
+
+    try {
+      const supabase = createSupabaseBrowserClient();
+      if (accept) {
+        const { error: followError } = await supabase
+          .from("follows")
+          .upsert(
+            { follower_id: item.requesterId, following_id: userId },
+            { onConflict: "follower_id,following_id", ignoreDuplicates: true }
+          );
+        if (followError) throw followError;
+      }
+
+      const { data, error } = await supabase
+        .from("follow_requests")
+        .update({ status: accept ? "accepted" : "declined" })
+        .eq("id", item.followRequestId)
+        .eq("target_id", userId)
+        .eq("status", "pending")
+        .select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("This follow request is no longer pending.");
+
+      setNotifications((current) => current.filter((notification) => notification.followRequestId !== item.followRequestId));
+      toast.success(accept ? "Follow request accepted" : "Follow request declined");
+    } catch (error) {
+      console.error("Unable to respond to follow request:", error);
+      toast.error("Unable to update follow request", getErrorMessage(error, "Please try again."));
+    } finally {
+      setBusyRequestId(null);
+    }
+  };
+
   const markAllAsRead = async () => {
-    if (!userId || !notifications.some((item) => item.isUnread)) return;
+    if (!userId || !notifications.some((item) => item.isUnread && item.type !== "follow_request")) return;
 
     const supabase = createSupabaseBrowserClient();
     const { error } = await supabase
@@ -235,7 +392,7 @@ const Notifications = () => {
     }
 
     setNotifications((prev) =>
-      prev.map((item) => ({ ...item, isUnread: false }))
+      prev.map((item) => item.type === "follow_request" ? item : { ...item, isUnread: false })
     );
   };
 
@@ -319,7 +476,12 @@ const Notifications = () => {
                         <div className="text-xs text-muted-foreground text-[11px] font-light">{item.time}</div>
                       </div>
                     </div>
-                    <ReturnedElement item={item} onToggleFollow={toggleFollow} />
+                    <ReturnedElement
+                      item={item}
+                      onToggleFollow={toggleFollow}
+                      onRespondToFollowRequest={(request, accept) => void respondToFollowRequest(request, accept)}
+                      busyRequestId={busyRequestId}
+                    />
                   </motion.div>
                 ))
               )}

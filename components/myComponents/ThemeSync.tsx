@@ -1,14 +1,22 @@
 "use client"
 
 import { backend } from "@/lib/backend"
-import { applyTheme, type ThemePreference } from "@/lib/theme"
+import { applyDisplayPreferences, type ThemePreference } from "@/lib/theme"
 import { useEffect } from "react"
 
 const ThemeSync = () => {
     useEffect(() => {
         const syncTheme = () => {
-            const preference = (backend.authStore.record?.settings as { theme?: ThemePreference } | undefined)?.theme || "dark"
-            applyTheme(preference)
+            const settings = backend.authStore.record?.settings as {
+                theme?: ThemePreference
+                reducedMotion?: boolean
+                compactFeed?: boolean
+            } | undefined
+            applyDisplayPreferences({
+                theme: settings?.theme || "dark",
+                reducedMotion: settings?.reducedMotion ?? false,
+                compactFeed: settings?.compactFeed ?? false,
+            })
         }
 
         syncTheme()

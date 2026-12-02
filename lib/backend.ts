@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { createSupabaseBrowserClient } from "@/lib/supabase"
+import { getNotificationPreferences, isNotificationEnabled } from "@/lib/notification-preferences"
 
 export type BackendRecord = {
     id: string
@@ -26,6 +27,15 @@ function mapRecord(record: Record<string, unknown>, collection: string): Backend
         mapped.userName = mapped.username
         mapped.avatar = mapped.avatar_url
         mapped.cover = mapped.cover_url
+        mapped.accountPrivacy = mapped.account_privacy
+        mapped.followRequests = mapped.follow_requests
+        mapped.country = mapped.country_region
+        mapped.reducedMotion = mapped.reduce_motion
+        mapped.compactFeed = mapped.compact_feed
+        mapped.allowMessages = mapped.allow_messages
+        mapped.allowMentions = mapped.allow_mentions
+        mapped.allowComments = mapped.allow_comments
+        mapped.allowInteractions = mapped.allow_interactions
         mapped.collectionId = "profiles"
     }
     if (collection === "posts") {
@@ -86,7 +96,21 @@ function toBackendError(error: unknown, fallback: string): Error {
 function databaseValues(name: string, values: Record<string, unknown>) {
     const mapped = { ...values }
     const aliases: Record<string, Record<string, string>> = {
-        users: { name: "full_name", userName: "username", avatar: "avatar_url", cover: "cover_url" },
+        users: {
+            name: "full_name",
+            userName: "username",
+            avatar: "avatar_url",
+            cover: "cover_url",
+            country: "country_region",
+            accountPrivacy: "account_privacy",
+            followRequests: "follow_requests",
+            reducedMotion: "reduce_motion",
+            compactFeed: "compact_feed",
+            allowMessages: "allow_messages",
+            allowMentions: "allow_mentions",
+            allowComments: "allow_comments",
+            allowInteractions: "allow_interactions",
+        },
         posts: { author: "author_id", commentsEnabled: "comments_enabled" },
         comments: { author: "author_id", post: "post_id" },
         follows: { follower: "follower_id", following: "following_id" },
@@ -120,9 +144,26 @@ type NotificationAction =
         postId: string
     }
 
-async function insertNotificationSafely(action: NotificationAction): Promise<boolean> {
+type NotificationInsertResult = "inserted" | "skipped" | "failed"
+
+async function insertNotificationSafely(action: NotificationAction): Promise<NotificationInsertResult> {
     try {
-        const { error } = await createSupabaseBrowserClient()
+        const client = createSupabaseBrowserClient()
+        const { data: recipient, error: settingsError } = await client
+            .from("profiles")
+            .select("settings")
+            .eq("id", action.userId)
+            .maybeSingle()
+        if (settingsError) {
+            console.error("Unable to load notification preferences:", settingsError)
+        } else if (recipient && !isNotificationEnabled(
+            action.type,
+            getNotificationPreferences(recipient.settings)
+        )) {
+            return "skipped"
+        }
+
+        const { error } = await client
             .from("notifications")
             .insert({
                 user_id: action.userId,
@@ -138,16 +179,16 @@ async function insertNotificationSafely(action: NotificationAction): Promise<boo
                 details: error.details,
                 hint: error.hint,
             })
-            return false
+            return "failed"
         }
 
-        return true
+        return "inserted"
     } catch (error) {
         console.error("Unable to create notification:", {
             message: error instanceof Error ? error.message : String(error),
             error,
         })
-        return false
+        return "failed"
     }
 }
 
@@ -185,9 +226,7 @@ async function createPostNotificationsForFollowers(postId: string, authorId: str
                 })
 
                 console.info(
-                    inserted
-                        ? "[post notifications] Notification inserted"
-                        : "[post notifications] Notification insert failed",
+                    `[post notifications] Notification ${inserted}`,
                     { postId, authorId, followerId }
                 )
                 return inserted
@@ -198,7 +237,7 @@ async function createPostNotificationsForFollowers(postId: string, authorId: str
             postId,
             authorId,
             followerCount: followerIds.length,
-            insertedCount: results.filter(Boolean).length,
+            insertedCount: results.filter((result) => result === "inserted").length,
         })
     } catch (error) {
         console.error("Unable to create post follower notifications:", {

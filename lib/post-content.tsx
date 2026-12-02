@@ -1,5 +1,6 @@
 import Link from "next/link"
 import type { ReactNode } from "react"
+import { normalizeHashtag } from "@/lib/hashtags"
 
 const TOKEN_PATTERN = /(^|[\s([{/-])([@#][a-zA-Z0-9_]+)/g
 
@@ -25,10 +26,11 @@ export function formatPostContent(text: string): ReactNode {
                 </Link>
             )
         } else {
+            const hashtag = normalizeHashtag(token)
             parts.push(
                 <Link
                     key={`${token}-${key++}`}
-                    href={`/search?q=${encodeURIComponent(token)}`}
+                    href={`/search?q=${encodeURIComponent(`#${hashtag}`)}`}
                     className="text-blue-500 hover:underline"
                 >
                     {token}

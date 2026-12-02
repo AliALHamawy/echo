@@ -11,6 +11,8 @@ import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { ProfilePostsSkeleton, ProfileSkeleton } from '@/components/ui/skeletons/ProfileSkeleton'
 import { useDelayedLoading } from '@/lib/loading'
+import { createSupabaseBrowserClient } from '@/lib/supabase'
+import { toast } from '@/lib/toast'
 
 interface ProfilePageProps {
   profileUserId?: string
@@ -19,6 +21,7 @@ interface ProfilePageProps {
 const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
   const [isComposerOpen, setIsComposerOpen] = useState(false)
   const [isFollowing, setIsFollowing] = useState(false)
+  const [isFollowRequested, setIsFollowRequested] = useState(false)
   const [posts, setPosts] = useState<Post[]>([])
   const [isPostsLoading, setIsPostsLoading] = useState(true)
   const currentUser = backend.authStore.record
@@ -47,13 +50,18 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
         setFollowingCount(following.totalItems)
 
         if (!isOwnProfile && currentUser?.id) {
-          const relationship = await backend.collection('follows').getFirstListItem(
-            `follower = "${currentUser.id}" && following = "${userId}"`,
-            { requestKey: null }
-          ).catch(() => null)
+          const client = createSupabaseBrowserClient()
+          const [{ data: relationship, error: followError }, { data: request, error: requestError }] = await Promise.all([
+            client.from('follows').select('id').eq('follower_id', currentUser.id).eq('following_id', userId).maybeSingle(),
+            client.from('follow_requests').select('id').eq('requester_id', currentUser.id).eq('target_id', userId).eq('status', 'pending').maybeSingle(),
+          ])
+          if (followError) throw followError
+          if (requestError) throw requestError
           setIsFollowing(Boolean(relationship))
+          setIsFollowRequested(Boolean(request))
         } else {
           setIsFollowing(false)
+          setIsFollowRequested(false)
         }
       } catch {
         setFollowerCount(0)
@@ -107,18 +115,42 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
 
     setIsFollowBusy(true)
     try {
-      const filter = `follower = "${currentUser.id}" && following = "${profileUserId}"`
-      const relationship = await backend.collection('follows').getFirstListItem(filter, { requestKey: null }).catch(() => null)
-
-      if (relationship) {
-        await backend.collection('follows').delete(relationship.id)
+      const client = createSupabaseBrowserClient()
+      if (isFollowing) {
+        const { error } = await client
+          .from('follows')
+          .delete()
+          .eq('follower_id', currentUser.id)
+          .eq('following_id', profileUserId)
+        if (error) throw error
         setIsFollowing(false)
         setFollowerCount((count) => Math.max(0, count - 1))
+      } else if (isFollowRequested) {
+        const { error } = await client
+          .from('follow_requests')
+          .delete()
+          .eq('requester_id', currentUser.id)
+          .eq('target_id', profileUserId)
+          .eq('status', 'pending')
+        if (error) throw error
+        setIsFollowRequested(false)
       } else {
-        await backend.collection('follows').create({ follower: currentUser.id, following: profileUserId })
-        setIsFollowing(true)
-        setFollowerCount((count) => count + 1)
+        const requiresApproval = profileUser?.follow_requests === 'approval'
+          || profileUser?.follow_requests === 'requires_approval'
+        if (requiresApproval) {
+          const { error } = await client
+            .from('follow_requests')
+            .insert({ requester_id: currentUser.id, target_id: profileUserId })
+          if (error) throw error
+          setIsFollowRequested(true)
+        } else {
+          await backend.collection('follows').create({ follower: currentUser.id, following: profileUserId })
+          setIsFollowing(true)
+          setFollowerCount((count) => count + 1)
+        }
       }
+    } catch (error) {
+      toast.error("Unable to update follow", error instanceof Error ? error.message : "Please try again.")
     } finally {
       setIsFollowBusy(false)
     }
@@ -194,9 +226,9 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
                   onClick={() => void handleFollowToggle()}
                   disabled={isFollowBusy}
                   variant={isFollowing ? "secondary" : "default"}
-                  className="h-9 px-5 text-xs font-semibold rounded-none disabled:cursor-not-allowed disabled:opacity-60"
+                  className="h-9 px-5 text-xs font-semibold rounded-none border-0 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {isFollowing ? "Following" : "Follow"}
+                  {isFollowing ? "Following" : isFollowRequested ? "Request sent" : "Follow"}
                 </Button>
                 <Button
                   asChild
@@ -241,14 +273,34 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
               <span className="font-bold text-foreground">{posts.length}</span>
               <span className="text-xs text-muted-foreground">Posts</span>
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-foreground">{followerCount}</span>
-              <span className="text-xs text-muted-foreground">Followers</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-foreground">{followingCount}</span>
-              <span className="text-xs text-muted-foreground">Following</span>
-            </div>
+            {userId ? (
+              <Link
+                href={`/profile/${encodeURIComponent(userId)}/connections?tab=followers`}
+                className="flex items-center gap-1.5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="font-bold text-foreground">{followerCount}</span>
+                <span className="text-xs text-muted-foreground">Followers</span>
+              </Link>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-foreground">{followerCount}</span>
+                <span className="text-xs text-muted-foreground">Followers</span>
+              </div>
+            )}
+            {userId ? (
+              <Link
+                href={`/profile/${encodeURIComponent(userId)}/connections?tab=following`}
+                className="flex items-center gap-1.5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="font-bold text-foreground">{followingCount}</span>
+                <span className="text-xs text-muted-foreground">Following</span>
+              </Link>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-foreground">{followingCount}</span>
+                <span className="text-xs text-muted-foreground">Following</span>
+              </div>
+            )}
           </div>
         </div>
       </div>

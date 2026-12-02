@@ -1,8 +1,21 @@
 import { Skeleton } from "@/components/ui/skeleton"
+import { PostSkeleton } from "@/components/ui/skeletons/PostSkeleton"
 
-export function SearchSkeleton() {
+interface SearchSkeletonProps {
+  variant?: "people" | "posts"
+}
+
+export function SearchSkeleton({ variant = "people" }: SearchSkeletonProps) {
+  if (variant === "posts") {
+    return (
+      <div className="flex w-full flex-col gap-3" aria-label="Loading posts">
+        {[0, 1, 2].map((row) => <PostSkeleton key={row} />)}
+      </div>
+    )
+  }
+
   return (
-    <div className="flex w-full flex-col gap-3">
+    <div className="flex w-full flex-col gap-3" aria-label="Loading people">
       {[0, 1, 2].map((row) => (
         <div key={row} className="flex items-center gap-3">
           <Skeleton className="size-10 rounded-full" />

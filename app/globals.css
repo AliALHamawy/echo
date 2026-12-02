@@ -184,6 +184,19 @@ input[type="button"],
 .animate-rainbow-spin {
   animation: rainbow-spin 4s linear infinite;
 }
+
+.compact-feed .post-card {
+  padding: 0.75rem;
+}
+
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+}
 @layer utilities {
   /* Hide scrollbar for Chrome, Safari and Opera */
   .no-scrollbar::-webkit-scrollbar {
