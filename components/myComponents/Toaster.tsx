@@ -12,9 +12,9 @@ const ICONS = {
 } as const
 
 const TYPE_STYLES = {
-  success: "text-green-400",
-  error: "text-red-400",
-  info: "text-blue-400",
+  success: "text-green-600 dark:text-green-400",
+  error: "text-red-600 dark:text-red-400",
+  info: "text-blue-600 dark:text-blue-400",
 } as const
 
 function ToastItem({ toast }: { toast: ToastMessage }) {
@@ -23,7 +23,7 @@ function ToastItem({ toast }: { toast: ToastMessage }) {
     <div
       role="status"
       className={cn(
-        "flex items-start gap-3 border border-neutral-800 bg-neutral-950 p-3 shadow-lg max-w-sm"
+        "flex items-start gap-3 border border-border bg-background p-3 text-foreground shadow-lg max-w-sm"
       )}
     >
       <Icon className={cn("size-5 shrink-0 mt-0.5", TYPE_STYLES[toast.type])} />

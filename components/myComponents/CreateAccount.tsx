@@ -73,6 +73,7 @@ const CreateAccount = () => {
                         username: userName,
                         full_name: formData.name.trim(),
                     },
+                    emailRedirectTo: `${window.location.origin}/auth/callback`,
                 },
             })
 

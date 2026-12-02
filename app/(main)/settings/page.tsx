@@ -190,8 +190,8 @@ const Settings = () => {
             {tab === "Security" ? (
               <SecuritySettings key="security" />
             ) : (
-              <div className="flex flex-col w-full border border-neutral-800" key="settings">
-                <motion.div className="flex flex-col w-full divide-y divide-neutral-800">
+              <div className="flex flex-col w-full border border-border" key="settings">
+                <motion.div className="flex flex-col w-full divide-y divide-border">
                   {tab === "General" && (
                     <GeneralSettings
                       accountPrivacy={settings.accountPrivacy}

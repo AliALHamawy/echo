@@ -17,6 +17,19 @@ Echo is a Next.js App Router application backed by Supabase Auth and Postgres.
 
 4. Restart the Next.js development server after changing environment variables.
 
+5. In **Authentication → URL Configuration** in Supabase, keep the **Site URL**
+   set to your production URL and add these exact URLs under **Redirect URLs**:
+   - `http://localhost:3000/auth/callback`
+   - `http://localhost:3000/auth/reset-password`
+   - `https://your-production-domain/auth/callback`
+   - `https://your-production-domain/auth/reset-password`
+
+   Replace the production domain with your actual domain. OAuth and email
+   confirmation use the current app origin, so local sign-in returns to
+   localhost and production sign-in returns to production. If you use a custom
+   confirmation email template, its link should use `{{ .RedirectTo }}` rather
+   than `{{ .SiteURL }}`.
+
 The migration creates the application tables, foreign keys, indexes, RLS
 policies, and an `auth.users` trigger that creates a profile automatically.
 The registration form also upserts the profile when a session is immediately

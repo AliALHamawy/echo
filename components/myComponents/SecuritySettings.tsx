@@ -98,13 +98,13 @@ const SecuritySettings = () => {
 
   return (
     <>
-      <div className="flex flex-col w-full border border-neutral-800 divide-y divide-neutral-800">
+      <div className="flex flex-col w-full border border-border divide-y divide-border">
         <SettibgCard labelHeading="Email address">
           <Input
             value={email}
             readOnly
             disabled
-            className="w-50 rounded-none bg-neutral-900/50 border-neutral-800 focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:outline-none focus:outline-none"
+            className="w-50 rounded-none bg-neutral-900/50 border-border focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:outline-none focus:outline-none"
             placeholder="example@gmail.com"
           />
         </SettibgCard>
@@ -112,7 +112,7 @@ const SecuritySettings = () => {
           <Button
             type="button"
             onClick={() => setIsPasswordOpen(true)}
-            className="w-fit p-2 rounded-none text-xs bg-transparent text-foreground hover:bg-foreground/10 hover:text-foreground/80 border border-neutral-800"
+            className="w-fit p-2 rounded-none text-xs bg-transparent text-foreground hover:bg-foreground/10 hover:text-foreground/80 border border-border"
           >
             <KeyRound /> Change
           </Button>
@@ -120,12 +120,12 @@ const SecuritySettings = () => {
       </div>
 
       <span className="text-xs uppercase text-muted-foreground m-0 p-0">Session</span>
-      <div className="flex flex-col w-full border border-neutral-800 divide-y divide-neutral-800">
+      <div className="flex flex-col w-full border border-border divide-y divide-border">
         <SettibgCard labelHeading="Sign out" labelDescription="Sign out of Echo on this device.">
           <Button
             type="button"
             onClick={handleSignOut}
-            className="w-fit p-2 rounded-none text-xs bg-transparent text-foreground hover:bg-foreground/10 hover:text-foreground/80 border border-neutral-800"
+            className="w-fit p-2 rounded-none text-xs bg-transparent text-foreground hover:bg-foreground/10 hover:text-foreground/80 border border-border"
           >
             <LogOut /> Sign out
           </Button>
@@ -133,7 +133,7 @@ const SecuritySettings = () => {
       </div>
 
       <span className="text-xs uppercase text-muted-foreground m-0 p-0">Danger zone</span>
-      <div className="flex flex-col w-full border border-red-500/30 divide-y divide-neutral-800">
+      <div className="flex flex-col w-full border border-red-500/30 divide-y divide-border">
         <SettibgCard labelHeading="Delete account" labelDescription="Permanently remove your account and all data.">
           <Button
             type="button"
@@ -152,7 +152,7 @@ const SecuritySettings = () => {
           aria-modal="true"
           aria-labelledby="change-password-title"
         >
-          <div className="w-full max-w-md border border-neutral-800 bg-neutral-950 p-6 shadow-xl">
+          <div className="w-full max-w-md border border-border bg-neutral-950 p-6 shadow-xl">
             <div className="flex flex-col gap-2">
               <h2 id="change-password-title" className="text-lg font-semibold">
                 Change password
@@ -167,7 +167,7 @@ const SecuritySettings = () => {
                 placeholder="New password"
                 autoFocus
                 disabled={isChangingPassword}
-                className="mt-2 rounded-none bg-neutral-900/50 border-neutral-800"
+                className="mt-2 rounded-none bg-neutral-900/50 border-border"
               />
               <Input
                 type="password"
@@ -175,7 +175,7 @@ const SecuritySettings = () => {
                 onChange={(event) => setConfirmPassword(event.target.value)}
                 placeholder="Confirm new password"
                 disabled={isChangingPassword}
-                className="mt-2 rounded-none bg-neutral-900/50 border-neutral-800"
+                className="mt-2 rounded-none bg-neutral-900/50 border-border"
               />
               <div className="mt-4 flex justify-end gap-2">
                 <Button
@@ -225,7 +225,7 @@ const SecuritySettings = () => {
                 placeholder={username}
                 autoFocus
                 disabled={isDeleting}
-                className="mt-2 rounded-none bg-neutral-900/50 border-neutral-800"
+                className="mt-2 rounded-none bg-neutral-900/50 border-border"
               />
               <div className="mt-4 flex justify-end gap-2">
                 <Button

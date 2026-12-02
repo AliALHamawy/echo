@@ -194,19 +194,19 @@ const MyCard = ({ post, onPostChanged, onPostDeleted, alwaysShowComments = false
 
             {editOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby={`edit-post-title-${post.id}`}>
-                    <div className="w-full max-w-lg border border-neutral-800 bg-neutral-950 p-5 text-foreground shadow-2xl">
+                    <div className="w-full max-w-lg border border-border bg-background p-5 text-foreground shadow-2xl">
                         <h2 id={`edit-post-title-${post.id}`} className="text-base font-semibold">Edit post</h2>
                         <Textarea
                             value={editContent}
                             onChange={(event) => setEditContent(event.target.value)}
-                            className="mt-4 min-h-32 resize-y rounded-none border border-neutral-800 bg-neutral-900"
+                            className="mt-4 min-h-32 resize-y rounded-none border border-border bg-background"
                             disabled={isSaving}
                             autoFocus
                         />
                         {modalError && <p className="mt-2 text-sm text-destructive">{modalError}</p>}
                         <div className="mt-4 flex justify-end gap-2">
-                            <button type="button" onClick={() => setEditOpen(false)} disabled={isSaving} className="border border-neutral-800 px-3 py-2 text-sm hover:bg-neutral-900 disabled:opacity-50">Cancel</button>
-                            <button type="button" onClick={() => void handleEdit()} disabled={isSaving || !editContent.trim() || editContent.trim() === displayedContent} className="border border-neutral-800 bg-foreground px-3 py-2 text-sm text-background hover:bg-foreground/90 disabled:opacity-50">{isSaving ? "Saving..." : "Save changes"}</button>
+                            <button type="button" onClick={() => setEditOpen(false)} disabled={isSaving} className="border border-border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50">Cancel</button>
+                            <button type="button" onClick={() => void handleEdit()} disabled={isSaving || !editContent.trim() || editContent.trim() === displayedContent} className="border border-border bg-foreground px-3 py-2 text-sm text-background hover:bg-foreground/90 disabled:opacity-50">{isSaving ? "Saving..." : "Save changes"}</button>
                         </div>
                     </div>
                 </div>
@@ -214,12 +214,12 @@ const MyCard = ({ post, onPostChanged, onPostDeleted, alwaysShowComments = false
 
             {deleteOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby={`delete-post-title-${post.id}`}>
-                    <div className="w-full max-w-md border border-neutral-800 bg-neutral-950 p-5 text-foreground shadow-2xl">
+                    <div className="w-full max-w-md border border-border bg-background p-5 text-foreground shadow-2xl">
                         <h2 id={`delete-post-title-${post.id}`} className="text-base font-semibold">Delete post?</h2>
                         <p className="mt-2 text-sm text-muted-foreground">This action cannot be undone.</p>
                         {modalError && <p className="mt-2 text-sm text-destructive">{modalError}</p>}
                         <div className="mt-5 flex justify-end gap-2">
-                            <button type="button" onClick={() => setDeleteOpen(false)} disabled={isSaving} className="border border-neutral-800 px-3 py-2 text-sm hover:bg-neutral-900 disabled:opacity-50">Cancel</button>
+                            <button type="button" onClick={() => setDeleteOpen(false)} disabled={isSaving} className="border border-border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50">Cancel</button>
                             <button type="button" onClick={() => void handleDelete()} disabled={isSaving} className="border border-destructive bg-destructive px-3 py-2 text-sm text-destructive-foreground hover:bg-destructive/90 disabled:opacity-50">{isSaving ? "Deleting..." : "Delete post"}</button>
                         </div>
                     </div>
@@ -228,21 +228,21 @@ const MyCard = ({ post, onPostChanged, onPostDeleted, alwaysShowComments = false
 
             {reportOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby={`report-post-title-${post.id}`}>
-                    <div className="w-full max-w-md border border-neutral-800 bg-neutral-950 p-5 text-foreground shadow-2xl">
+                    <div className="w-full max-w-md border border-border bg-background p-5 text-foreground shadow-2xl">
                         <h2 id={`report-post-title-${post.id}`} className="text-base font-semibold">Report post</h2>
                         <p className="mt-2 text-sm text-muted-foreground">Tell us why this post should be reviewed.</p>
                         <Textarea
                             value={reportReason}
                             onChange={(event) => setReportReason(event.target.value)}
                             placeholder="Reason for reporting..."
-                            className="mt-4 min-h-24 resize-y rounded-none border border-neutral-800 bg-neutral-900"
+                            className="mt-4 min-h-24 resize-y rounded-none border border-border bg-background"
                             disabled={isSaving}
                             autoFocus
                         />
                         {modalError && <p className="mt-2 text-sm text-destructive">{modalError}</p>}
                         <div className="mt-4 flex justify-end gap-2">
-                            <button type="button" onClick={() => setReportOpen(false)} disabled={isSaving} className="rounded-none border border-neutral-800 px-3 py-2 text-sm hover:bg-neutral-900 disabled:opacity-50">Cancel</button>
-                            <button type="button" onClick={() => void handleReport()} disabled={isSaving || !reportReason.trim()} className="rounded-none border border-neutral-800 bg-foreground px-3 py-2 text-sm text-background hover:bg-foreground/90 disabled:opacity-50">{isSaving ? "Submitting..." : "Submit report"}</button>
+                            <button type="button" onClick={() => setReportOpen(false)} disabled={isSaving} className="rounded-none border border-border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50">Cancel</button>
+                            <button type="button" onClick={() => void handleReport()} disabled={isSaving || !reportReason.trim()} className="rounded-none border border-border bg-foreground px-3 py-2 text-sm text-background hover:bg-foreground/90 disabled:opacity-50">{isSaving ? "Submitting..." : "Submit report"}</button>
                         </div>
                     </div>
                 </div>
