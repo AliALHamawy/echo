@@ -8,11 +8,14 @@ import QuickPost from '@/components/myComponents/QuickPost'
 import MyCard from '@/components/myComponents/MyCard'
 import { toPost, type Post } from '@/lib/posts'
 import Link from 'next/link'
+import Image from 'next/image'
 import { useCallback, useEffect, useState } from 'react'
 import { ProfilePostsSkeleton, ProfileSkeleton } from '@/components/ui/skeletons/ProfileSkeleton'
 import { useDelayedLoading } from '@/lib/loading'
 import { createSupabaseBrowserClient } from '@/lib/supabase'
 import { toast } from '@/lib/toast'
+import { useIsMobile } from '@/hooks/use-mobile'
+import { cn } from '@/lib/utils'
 
 interface ProfilePageProps {
   profileUserId?: string
@@ -20,6 +23,8 @@ interface ProfilePageProps {
 
 const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
   const [isComposerOpen, setIsComposerOpen] = useState(false)
+  const [mobileViewport, setMobileViewport] = useState<{ top: number; height: number } | null>(null)
+  const isMobile = useIsMobile()
   const [isFollowing, setIsFollowing] = useState(false)
   const [isFollowRequested, setIsFollowRequested] = useState(false)
   const [posts, setPosts] = useState<Post[]>([])
@@ -35,6 +40,29 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
   const user = profileUserId ? profileUser : currentUser
   const userId = user?.id
   const isOwnProfile = !profileUserId || profileUserId === currentUser?.id
+
+  useEffect(() => {
+    if (!isComposerOpen || !isMobile) return
+
+    const viewport = window.visualViewport
+    const updateViewport = () => {
+      setMobileViewport({
+        top: viewport?.offsetTop ?? 0,
+        height: viewport?.height ?? window.innerHeight,
+      })
+    }
+
+    updateViewport()
+    viewport?.addEventListener('resize', updateViewport)
+    viewport?.addEventListener('scroll', updateViewport)
+    window.addEventListener('resize', updateViewport)
+
+    return () => {
+      viewport?.removeEventListener('resize', updateViewport)
+      viewport?.removeEventListener('scroll', updateViewport)
+      window.removeEventListener('resize', updateViewport)
+    }
+  }, [isComposerOpen, isMobile])
 
   useEffect(() => {
     if (!userId) return
@@ -101,7 +129,7 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
   const avatar = avatarPath
     ? backend.files.getURL(user, avatarPath)
     : undefined
-  const cover = user?.cover && user?.collectionId
+  const cover = user?.cover
     ? backend.files.getURL(user, user.cover)
     : undefined
   const bio = user?.bio || "Welcome to your Echo profile. Share what is on your mind and stay connected with your conversations."
@@ -182,10 +210,19 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
   return (
     showProfileSkeleton ? <ProfileSkeleton /> :
     <div className="w-full bg-background text-foreground min-h-screen">
-      <div
-        className="h-40 sm:h-52 w-full bg-muted border-b border-border"
-        style={{ backgroundImage: cover ? `url(${cover})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}
-      />
+      <div className="relative h-40 sm:h-52 w-full overflow-hidden bg-muted border-b border-border">
+        {cover && (
+          <Image
+            src={cover}
+            alt={`${name}'s cover photo`}
+            fill
+            sizes="(max-width: 768px) 100vw, 50vw"
+            quality={70}
+            loading="eager"
+            className="object-cover"
+          />
+        )}
+      </div>
 
       <div className="px-4 pb-4">
         <div className="flex justify-between items-end relative -mt-12 sm:-mt-16 mb-4">
@@ -307,7 +344,19 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
 
       {isOwnProfile && (
         <Sheet open={isComposerOpen} onOpenChange={setIsComposerOpen}>
-          <SheetContent side="bottom" className="mx-auto w-full max-w-2xl border-x border-border p-4 sm:p-6">
+          <SheetContent
+            side="bottom"
+            className={cn(
+              "mx-auto w-full max-w-2xl border-x border-border p-4 sm:p-6",
+              isMobile && "data-[side=bottom]:bottom-auto data-[side=bottom]:-translate-y-1/2 overflow-y-auto"
+            )}
+            style={isMobile && mobileViewport
+              ? {
+                  top: `${mobileViewport.top + mobileViewport.height / 2}px`,
+                  maxHeight: `${Math.max(0, mobileViewport.height - 24)}px`,
+                }
+              : undefined}
+          >
             <SheetHeader className="px-0 pt-0">
               <SheetTitle>Create a post</SheetTitle>
               <SheetDescription>Share what is on your mind with your Echo community.</SheetDescription>
