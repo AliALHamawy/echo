@@ -10,7 +10,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { AnimatePresence, motion } from "framer-motion";
 
-export type NotificationType = "follow" | "follow_request" | "comment" | "mention" | "like" | "post";
+export type NotificationType = "follow" | "follow_request" | "message" | "comment" | "mention" | "like" | "post";
 
 export interface NotificationItem {
   id: string;
@@ -58,6 +58,7 @@ interface FollowRequestRecord {
 const notificationActionText: Record<NotificationType, string> = {
   follow: "started following you",
   follow_request: "requested to follow you",
+  message: "sent you a message",
   comment: "commented on your post",
   mention: "mentioned you in a post",
   like: "liked your post",
@@ -150,6 +151,12 @@ const ReturnedElement = ({
           >
             Accept
           </button>
+        </div>
+      );
+    case "message":
+      return (
+        <div className="border roundwd-sm flex justify-center tems-center p-1 text-sm text-muted-foreground">
+          <MessageSquare height={15} width={15} />
         </div>
       );
     case "mention":

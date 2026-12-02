@@ -12,6 +12,7 @@ import {
     fetchThreadMessages,
     getInitials,
     getUserAvatarUrl,
+    getDateGroupLabel,
     groupMessagesByDate,
     mapMessageRecord,
     markThreadAsRead,
@@ -30,6 +31,7 @@ const Page = () => {
     const [loading, setLoading] = useState(true);
     const [sendError, setSendError] = useState("");
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const sendInFlightRef = useRef(false);
 
     const currentUser = backend.authStore.record;
 
@@ -119,15 +121,32 @@ const Page = () => {
                 setMessages((current) => {
                     const nextMessage = mapMessageRecord(record, authUserId);
                     if (current.some((group) => group.items.some((item) => item.id === nextMessage.id))) return current;
-                    const groups = [...current];
-                    const today = groups.find((group) => group.date === "Today");
-                    if (today) {
-                        today.items = [...today.items, nextMessage];
-                        return groups;
-                    }
-                    return [...groups, { date: "Today", items: [nextMessage] }];
+                    const date = getDateGroupLabel(record.created);
+                    const groupIndex = current.findIndex((group) => group.date === date);
+                    if (groupIndex === -1) return [...current, { date, items: [nextMessage] }];
+                    return current.map((group, index) => (
+                        index === groupIndex
+                            ? { ...group, items: [...group.items, nextMessage] }
+                            : group
+                    ));
                 });
                 if (record.recipient === authUserId) void markThreadAsRead(authUserId, otherUserId);
+            })
+            .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, (payload) => {
+                const record = payload.new as MessageRecord;
+                if (
+                    !messageInvolvesThread(record, authUserId, otherUserId)
+                    || record.sender !== authUserId
+                ) return;
+
+                setMessages((current) => current.map((group) => ({
+                    ...group,
+                    items: group.items.map((item) => (
+                        item.id === record.id
+                            ? { ...item, status: record.read ? "read" : "sent" }
+                            : item
+                    )),
+                })));
             })
             .subscribe();
 
@@ -138,8 +157,9 @@ const Page = () => {
 
     const handleSendMessage = async (value: string) => {
         const authUserId = backend.authStore.record?.id;
-        if (!authUserId || !otherUser || !value.trim()) return;
+        if (!authUserId || !otherUser || !value.trim() || sendInFlightRef.current) return;
 
+        sendInFlightRef.current = true;
         setIsSending(true);
         setSendError("");
 
@@ -168,6 +188,7 @@ const Page = () => {
             console.error("Failed to send message", error);
             setSendError("Message could not be sent. Try again.");
         } finally {
+            sendInFlightRef.current = false;
             setIsSending(false);
         }
     };

@@ -33,6 +33,7 @@ export function isNotificationEnabled(
     preferences: NotificationPreferences
 ) {
     if (!preferences.enabled) return false
+    if (type === "message") return preferences.messages
     if (type === "comment") return preferences.comments
     if (type === "mention") return preferences.mentions
     if (type === "follow" || type === "like" || type === "post") return preferences.interactions
@@ -42,6 +43,6 @@ export function isNotificationEnabled(
 export function getEnabledNotificationTypes(preferences: NotificationPreferences) {
     if (!preferences.enabled) return []
 
-    return ["follow", "like", "post", "comment", "mention"]
+    return ["message", "follow", "like", "post", "comment", "mention"]
         .filter((type) => isNotificationEnabled(type, preferences))
 }

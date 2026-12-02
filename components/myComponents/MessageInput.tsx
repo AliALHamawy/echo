@@ -1,7 +1,7 @@
 "use client";
 import { cn } from "@/lib/utils";
 import { Send } from "lucide-react";
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 
 interface MessageInputProps {
     onSend?: (value: string) => Promise<void> | void;
@@ -11,17 +11,26 @@ interface MessageInputProps {
 
 const MessageInput = ({ onSend, disabled = false, placeholder = "Type a message..." }: MessageInputProps) => {
     const [message, setMessage] = useState<string>("");
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const submissionInProgressRef = useRef(false);
 
     const hasContent = message.trim().length > 0;
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
 
-        if (!onSend || !hasContent || disabled) return;
+        if (!onSend || !hasContent || disabled || submissionInProgressRef.current) return;
 
         const value = message.trim();
+        submissionInProgressRef.current = true;
+        setIsSubmitting(true);
         setMessage("");
-        await onSend(value);
+        try {
+            await onSend(value);
+        } finally {
+            submissionInProgressRef.current = false;
+            setIsSubmitting(false);
+        }
     };
 
     return (
@@ -31,14 +40,15 @@ const MessageInput = ({ onSend, disabled = false, placeholder = "Type a message.
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     placeholder={placeholder}
-                    disabled={disabled}
+                    disabled={disabled || isSubmitting}
                     className="w-150 rounded-none resize-none p-1 h-12 flex text-sm [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden focus:outline-none border border-muted disabled:cursor-not-allowed disabled:opacity-50"
                 />
                 <button
                     type="submit"
-                    disabled={!hasContent || disabled}
+                    disabled={!hasContent || disabled || isSubmitting}
+                    aria-label="Send message"
                     className={cn(
-                        "w-fit p-3 h-12 rounded-none",
+                        "w-fit p-3 h-12 rounded-none disabled:cursor-not-allowed disabled:opacity-50",
                         hasContent && !disabled ? "bg-foreground text-background" : "bg-muted/70 text-muted-foreground"
                     )}
                 >

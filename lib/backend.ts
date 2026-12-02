@@ -132,6 +132,11 @@ type NotificationAction =
         actorId: string
     }
     | {
+        type: "message"
+        userId: string
+        actorId: string
+    }
+    | {
         type: "like" | "comment" | "post"
         userId: string
         actorId: string
@@ -169,7 +174,7 @@ async function insertNotificationSafely(action: NotificationAction): Promise<Not
                 user_id: action.userId,
                 actor_id: action.actorId,
                 type: action.type,
-                ...(action.type !== "follow" ? { post_id: action.postId } : {}),
+                ...("postId" in action ? { post_id: action.postId } : {}),
             })
 
         if (error) {
@@ -256,7 +261,7 @@ async function createNotificationsForRecord(
 ) {
     try {
         const actorId = String(
-            record.author_id ?? record.user_id ?? values.author ?? values.user_id ?? ""
+            record.author_id ?? record.user_id ?? record.sender ?? values.author ?? values.user_id ?? values.sender ?? ""
         )
         if (!actorId) return
 
@@ -266,6 +271,18 @@ async function createNotificationsForRecord(
                 await insertNotificationSafely({
                     type: "follow",
                     userId: followingId,
+                    actorId,
+                })
+            }
+            return
+        }
+
+        if (name === "messages") {
+            const recipientId = String(record.recipient ?? values.recipient ?? "")
+            if (recipientId && recipientId !== actorId) {
+                await insertNotificationSafely({
+                    type: "message",
+                    userId: recipientId,
                     actorId,
                 })
             }
