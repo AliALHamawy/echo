@@ -10,8 +10,11 @@ import { backend, type BackendRecord } from "@/lib/backend";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { MessagesSkeleton } from "@/components/ui/skeletons/MessagesSkeleton";
 import UserNameWithBadge from "@/components/myComponents/UserNameWithBadge";
+import { getErrorMessage } from "@/lib/posts";
+import { toast } from "@/lib/toast";
 import {
   buildConversationSummaries,
+  fetchUserBlockStatuses,
   fetchInboxMessages,
   formatConversationTime,
   getInitials,
@@ -35,6 +38,8 @@ export interface Conversation {
   unreadCount?: number;
   lastActivity?: number;
   hasThread: boolean;
+  blockedByCurrentUser: boolean;
+  blockedCurrentUser: boolean;
 }
 
 type FilterTab = "All" | "Unreaded" | "Archived";
@@ -56,13 +61,14 @@ const Messages = () => {
     }
 
     try {
-      const [users, messageRecords] = await Promise.all([
+      const [users, messageRecords, blockStatuses] = await Promise.all([
         backend.collection("users").getFullList({
           filter: `id != "${currentUser.id}"`,
           sort: "-updated",
           requestKey: null,
         }),
-        fetchInboxMessages(currentUser.id).catch(() => [] as MessageRecord[]),
+        fetchInboxMessages(currentUser.id),
+        fetchUserBlockStatuses(currentUser.id),
       ]);
 
       const summaries = buildConversationSummaries(messageRecords, currentUser.id);
@@ -72,6 +78,11 @@ const Messages = () => {
           const summary = summaries.get(user.id);
           const record = summary?.lastMessage;
           const name = user.name || user.username || "Echo user";
+          const blockStatus = blockStatuses.get(user.id);
+          const blockedByCurrentUser = blockStatus?.blockedByCurrentUser ?? false;
+          const blockedCurrentUser = blockStatus?.blockedCurrentUser ?? false;
+          const isBlocked = blockedByCurrentUser || blockedCurrentUser;
+          const unreadCount = isBlocked ? 0 : summary?.unreadCount ?? 0;
 
           return {
             id: user.id,
@@ -82,11 +93,17 @@ const Messages = () => {
             avatarUrl: getUserAvatarUrl(user),
             isOnline: Boolean(user.isOnline),
             time: record ? formatConversationTime(record.created) : "",
-            lastMessage: record?.text || "Start a conversation",
-            isRead: !summary || summary.unreadCount === 0,
-            unreadCount: summary?.unreadCount ?? 0,
+            lastMessage: isBlocked
+              ? blockedByCurrentUser
+                ? "You blocked this account"
+                : "This account blocked you"
+              : record?.text || "Start a conversation",
+            isRead: !summary || unreadCount === 0,
+            unreadCount,
             lastActivity: record ? new Date(record.created).getTime() : 0,
             hasThread: Boolean(summary),
+            blockedByCurrentUser,
+            blockedCurrentUser,
           } as Conversation;
         })
         .sort((a, b) => {
@@ -99,8 +116,10 @@ const Messages = () => {
         });
 
       setConversations(list);
-    } catch {
+    } catch (error) {
+      console.error("Unable to load conversations:", error);
       setConversations([]);
+      toast.error("Unable to load conversations", getErrorMessage(error, "Please try again."));
     } finally {
       setLoading(false);
     }
@@ -121,6 +140,25 @@ const Messages = () => {
         if (messageInvolvesUser(record, currentUser.id)) {
           void loadConversations();
         }
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "user_blocks" }, () => {
+        void loadConversations();
+      })
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "conversation_clears",
+        filter: `user_id=eq.${currentUser.id}`,
+      }, () => {
+        void loadConversations();
+      })
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "message_hidden_for",
+        filter: `user_id=eq.${currentUser.id}`,
+      }, () => {
+        void loadConversations();
       })
       .subscribe();
 
@@ -200,7 +238,7 @@ const Messages = () => {
                 {isActive && (
                   <motion.div
                     layoutId="messages-active-pill"
-                    className="absolute inset-0 bg-foreground rounded-xl z-0"
+                    className="absolute inset-0 z-0 bg-primary rounded-xl"
                     transition={{
                       type: "spring",
                       stiffness: 380,
@@ -228,8 +266,8 @@ const Messages = () => {
                 href={`/messages/singleMessage?userId=${item.userId}`}
                 key={item.id}
                 className={twMerge(
-                  "flex w-full justify-between p-4 hover:bg-muted/40 transition-colors",
-                  (item.unreadCount ?? 0) > 0 && "bg-muted/20"
+                  "flex w-full justify-between p-4 transition-colors hover:bg-neutral-900/50",
+                  (item.unreadCount ?? 0) > 0 && "bg-neutral-900/30"
                 )}
               >
                 <div className="flex gap-4 items-center min-w-0">
@@ -244,14 +282,18 @@ const Messages = () => {
                     <div className="flex gap-1 items-center">
                       <UserNameWithBadge
                         userId={item.userId}
+                        username={item.username}
                         name={item.name}
-                        className={twMerge((item.unreadCount ?? 0) > 0 && "font-semibold")}
+                        className={twMerge(
+                          (item.unreadCount ?? 0) > 0 && "font-semibold",
+                          (item.blockedByCurrentUser || item.blockedCurrentUser) && "text-neutral-400"
+                        )}
                       />
                     </div>
                     <div
                       className={twMerge(
-                        "text-xs truncate max-w-[14rem] sm:max-w-xs",
-                        (item.unreadCount ?? 0) > 0 ? "text-foreground" : "text-muted-foreground"
+                        "max-w-[14rem] truncate text-xs sm:max-w-xs",
+                        (item.unreadCount ?? 0) > 0 ? "text-neutral-100" : "text-neutral-500"
                       )}
                     >
                       {item.lastMessage}
@@ -261,7 +303,7 @@ const Messages = () => {
                 <div className="flex flex-col gap-1 text-end items-end shrink-0">
                   {item.time ? <span className="text-xs text-muted-foreground">{item.time}</span> : null}
                   {(item.unreadCount ?? 0) > 0 && (
-                    <span className="w-fit min-w-5 text-center bg-foreground text-background text-xs px-1.5 py-0.5 rounded-2xl">
+                    <span className="w-fit min-w-5 rounded-none border border-neutral-700 bg-neutral-100 px-1.5 py-0.5 text-center text-xs text-neutral-950">
                       {item.unreadCount}
                     </span>
                   )}

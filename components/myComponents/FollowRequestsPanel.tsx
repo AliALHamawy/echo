@@ -69,7 +69,13 @@ export default function FollowRequestsPanel() {
     }, [])
 
     useEffect(() => {
-        void loadRequests()
+        let cancelled = false
+        queueMicrotask(() => {
+            if (!cancelled) void loadRequests()
+        })
+        return () => {
+            cancelled = true
+        }
     }, [loadRequests])
 
     const respond = async (request: FollowRequest, accept: boolean) => {
@@ -131,6 +137,7 @@ export default function FollowRequestsPanel() {
                                 <span className="flex min-w-0 flex-col">
                                     <UserNameWithBadge
                                         userId={request.requesterId}
+                                        username={request.username}
                                         name={request.name}
                                         className="truncate text-xs font-semibold"
                                     />

@@ -1,5 +1,6 @@
 import type { BackendRecord } from "@/lib/backend";
 import { backend } from "@/lib/backend";
+import { createSupabaseBrowserClient } from "@/lib/supabase";
 import type { Message, MessageStatus } from "@/types/chat";
 
 export type MessageRecord = BackendRecord & {
@@ -14,6 +15,21 @@ export type ConversationSummary = {
     lastMessage: MessageRecord;
     unreadCount: number;
 };
+
+export type UserBlockStatus = {
+    blockedByCurrentUser: boolean;
+    blockedCurrentUser: boolean;
+};
+
+function toMessageError(error: unknown, fallback: string): Error {
+    if (error instanceof Error && error.message) return error;
+    if (typeof error === "string" && error.trim()) return new Error(error);
+    if (error && typeof error === "object" && "message" in error) {
+        const message = (error as { message?: unknown }).message;
+        if (typeof message === "string" && message.trim()) return new Error(message);
+    }
+    return new Error(fallback);
+}
 
 export function getInitials(value: string) {
     const parts = value.trim().split(/\s+/).filter(Boolean);
@@ -169,19 +185,131 @@ export function buildConversationSummaries(
 }
 
 export async function fetchInboxMessages(currentUserId: string) {
-    return backend.collection("messages").getFullList({
+    const records = await backend.collection("messages").getFullList<MessageRecord>({
         filter: inboxFilter(currentUserId),
         sort: "-created",
         requestKey: null,
-    }) as Promise<MessageRecord[]>;
+    });
+    return filterVisibleMessages(records, currentUserId);
 }
 
 export async function fetchThreadMessages(currentUserId: string, peerUserId: string) {
-    return backend.collection("messages").getFullList({
+    const records = await backend.collection("messages").getFullList<MessageRecord>({
         filter: threadFilter(currentUserId, peerUserId),
         sort: "created",
         requestKey: null,
-    }) as Promise<MessageRecord[]>;
+    });
+    return filterVisibleMessages(records, currentUserId);
+}
+
+async function filterVisibleMessages(records: MessageRecord[], currentUserId: string) {
+    const client = createSupabaseBrowserClient();
+    const [clearResult, hiddenResult] = await Promise.all([
+        client
+            .from("conversation_clears")
+            .select("peer_id, cleared_at")
+            .eq("user_id", currentUserId),
+        client
+            .from("message_hidden_for")
+            .select("message_id")
+            .eq("user_id", currentUserId),
+    ]);
+
+    if (clearResult.error) throw toMessageError(clearResult.error, "Unable to load cleared conversations.");
+    if (hiddenResult.error) throw toMessageError(hiddenResult.error, "Unable to load hidden messages.");
+
+    const clearedAtByPeer = new Map(
+        (clearResult.data ?? []).map((clear) => [clear.peer_id, Date.parse(clear.cleared_at)])
+    );
+    const hiddenMessageIds = new Set((hiddenResult.data ?? []).map((hidden) => hidden.message_id));
+
+    return records.filter((record) => {
+        if (hiddenMessageIds.has(record.id)) return false;
+        const peerId = record.sender === currentUserId ? record.recipient : record.sender;
+        const clearedAt = clearedAtByPeer.get(peerId);
+        return clearedAt === undefined || Date.parse(record.created) > clearedAt;
+    });
+}
+
+export async function fetchUserBlockStatuses(currentUserId: string) {
+    const { data, error } = await createSupabaseBrowserClient()
+        .from("user_blocks")
+        .select("blocker_id, blocked_id")
+        .or(`blocker_id.eq.${currentUserId},blocked_id.eq.${currentUserId}`);
+
+    if (error) throw toMessageError(error, "Unable to load block status.");
+
+    const statuses = new Map<string, UserBlockStatus>();
+    for (const block of data ?? []) {
+        const peerId = block.blocker_id === currentUserId ? block.blocked_id : block.blocker_id;
+        const status = statuses.get(peerId) ?? {
+            blockedByCurrentUser: false,
+            blockedCurrentUser: false,
+        };
+        if (block.blocker_id === currentUserId) {
+            status.blockedByCurrentUser = true;
+        } else {
+            status.blockedCurrentUser = true;
+        }
+        statuses.set(peerId, status);
+    }
+    return statuses;
+}
+
+export async function blockUser(currentUserId: string, peerUserId: string) {
+    const { error } = await createSupabaseBrowserClient()
+        .from("user_blocks")
+        .upsert(
+            { blocker_id: currentUserId, blocked_id: peerUserId },
+            { onConflict: "blocker_id,blocked_id", ignoreDuplicates: true }
+        );
+    if (error) throw toMessageError(error, "Unable to block this account.");
+}
+
+export async function unblockUser(currentUserId: string, peerUserId: string) {
+    const { error } = await createSupabaseBrowserClient()
+        .from("user_blocks")
+        .delete()
+        .eq("blocker_id", currentUserId)
+        .eq("blocked_id", peerUserId);
+    if (error) throw toMessageError(error, "Unable to unblock this account.");
+}
+
+export async function clearConversationForUser(currentUserId: string, peerUserId: string) {
+    const { error } = await createSupabaseBrowserClient()
+        .from("conversation_clears")
+        .upsert(
+            {
+                user_id: currentUserId,
+                peer_id: peerUserId,
+                cleared_at: new Date().toISOString(),
+            },
+            { onConflict: "user_id,peer_id" }
+        );
+    if (error) throw toMessageError(error, "Unable to clear this conversation.");
+}
+
+export async function hideMessageForUser(messageId: string, currentUserId: string) {
+    const { error } = await createSupabaseBrowserClient()
+        .from("message_hidden_for")
+        .insert({ message_id: messageId, user_id: currentUserId });
+    if (error) throw toMessageError(error, "Unable to delete this message for you.");
+}
+
+export async function unsendMessage(messageId: string) {
+    await backend.collection("messages").delete(messageId);
+}
+
+export function removeMessageFromGroups(
+    groups: { date: string; items: Message[] }[],
+    messageId: string
+) {
+    return groups
+        .map((group) => ({
+            ...group,
+            items: group.items.filter((item) => item.id !== messageId),
+        }))
+        .filter((group) => group.items.length > 0);
 }
 
 export async function markThreadAsRead(currentUserId: string, peerUserId: string) {
@@ -192,7 +320,7 @@ export async function markThreadAsRead(currentUserId: string, peerUserId: string
 
     await Promise.all(
         unreadIncoming.map((record) =>
-            backend.collection("messages").update(record.id, { read: true }, { requestKey: null }).catch(() => null)
+            backend.collection("messages").update(record.id, { read: true }, { requestKey: null })
         )
     );
 }

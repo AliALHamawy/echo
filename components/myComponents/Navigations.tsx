@@ -23,7 +23,7 @@ const Navigations = () => {
     const pathname = usePathname();
     
     const { isDark, toggleTheme } = useAnimatedTheme("circle", 450);
-    const { notifications, messages, posts, markNotificationsRead, markMessagesRead, markPostsRead } = useUnreadCounts();
+    const { notifications, messages, posts, markMessagesRead, markPostsRead } = useUnreadCounts();
 
     return (
         <ul className="navContainer flex flex-col gap-1 font-medium text-muted-foreground text-sm w-fit sm:w-full" onMouseLeave={() => setHoveredId(null)}>
@@ -38,7 +38,6 @@ const Navigations = () => {
                         <Link
                             href={item.href}
                             onClick={() => {
-                                if (item.href === "/notifications") markNotificationsRead();
                                 if (item.href === "/messages") markMessagesRead();
                                 if (item.href === "/") markPostsRead();
                             }}

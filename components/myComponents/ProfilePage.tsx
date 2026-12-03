@@ -292,7 +292,7 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
         <div className="flex flex-col gap-3">
           <div>
             <h1 className="text-xl font-bold tracking-tight text-foreground">
-              <UserNameWithBadge userId={userId} name={name} />
+              <UserNameWithBadge userId={userId} username={username} name={name} />
             </h1>
             <span className="text-sm text-muted-foreground">@{username}</span>
           </div>

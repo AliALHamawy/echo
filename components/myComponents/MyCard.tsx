@@ -143,6 +143,7 @@ const MyCard = ({ post, onPostChanged, onPostDeleted, alwaysShowComments = false
                         <div className="flex flex-col">
                             <UserNameWithBadge
                                 userId={post.authorId}
+                                username={userName}
                                 name={name}
                                 className="text-sm text-foreground leading-tight hover:underline"
                             />

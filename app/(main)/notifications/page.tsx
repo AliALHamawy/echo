@@ -5,7 +5,14 @@ import { getNotInterestedAuthorIds } from "@/lib/preferences";
 import { getNotificationPreferences, isNotificationEnabled } from "@/lib/notification-preferences";
 import { getErrorMessage } from "@/lib/posts";
 import { toast } from "@/lib/toast";
-import { AtSign, FileText, Heart, MessageSquare } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useUnreadCounts } from "@/components/myComponents/UnreadCountsProvider";
+import { AtSign, Check, FileText, Heart, MessageSquare, MoreVertical, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { AnimatePresence, motion } from "framer-motion";
@@ -19,6 +26,7 @@ export interface NotificationItem {
   user: {
     id?: string;
     name: string;
+    username?: string;
     initials: string;
     avatar?: string;
   };
@@ -96,6 +104,7 @@ const mapNotification = (record: NotificationRecord): NotificationItem => {
     user: {
       id: actor?.id,
       name,
+      username: actor?.username,
       initials: name.slice(0, 2).toUpperCase(),
       avatar: actor?.avatar_url ?? undefined,
     },
@@ -198,8 +207,21 @@ const Notifications = () => {
   const [activeFilter, setActiveFilter] = useState<FilterTab>("all");
   const [userId, setUserId] = useState<string | null>(null);
   const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
+  const [busyNotificationId, setBusyNotificationId] = useState<string | null>(null);
+  const [isDeleteAllDialogOpen, setIsDeleteAllDialogOpen] = useState(false);
+  const [isDeletingAll, setIsDeletingAll] = useState(false);
   const layoutId = useId();
   const notificationUserId = useRef<string | null>(null);
+  const { refreshCounts } = useUnreadCounts();
+
+  useEffect(() => {
+    if (!isDeleteAllDialogOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isDeletingAll) setIsDeleteAllDialogOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [isDeleteAllDialogOpen, isDeletingAll]);
 
   useEffect(() => {
     let isMounted = true;
@@ -231,6 +253,7 @@ const Notifications = () => {
           "id, type, read, created_at, actor:profiles!notifications_actor_id_fkey(id, full_name, username, avatar_url)"
         )
         .eq("user_id", user.id)
+        .neq("type", "message")
         .order("created_at", { ascending: false });
       if (notInterestedAuthorIds.length > 0) {
         notificationsQuery = notificationsQuery.not("actor_id", "in", `(${notInterestedAuthorIds.join(",")})`);
@@ -272,7 +295,10 @@ const Notifications = () => {
       if (isMounted) {
         setUserId(user.id);
         const activityNotifications = (data as NotificationRecord[])
-          .filter((record) => isNotificationEnabled(record.type, notificationPreferences))
+          .filter((record) => (
+            record.type !== "message"
+            && isNotificationEnabled(record.type, notificationPreferences)
+          ))
           .map(mapNotification);
         const profilesById = new Map((requesterProfiles ?? []).map((profile) => [profile.id, profile]));
         const requestNotifications: NotificationItem[] = (requests as FollowRequestRecord[] ?? []).map((request) => {
@@ -286,6 +312,7 @@ const Notifications = () => {
             user: {
               id: request.requester_id,
               name,
+              username: profile?.username ?? undefined,
               initials: name.slice(0, 2).toUpperCase(),
               avatar: profile?.avatar_url ?? undefined,
             },
@@ -390,14 +417,17 @@ const Notifications = () => {
   };
 
   const markAllAsRead = async () => {
-    if (!userId || !notifications.some((item) => item.isUnread && item.type !== "follow_request")) return;
+    if (!userId || !notifications.some((item) => (
+      item.isUnread && item.type !== "follow_request" && item.type !== "message"
+    ))) return;
 
     const supabase = createSupabaseBrowserClient();
     const { error } = await supabase
       .from("notifications")
       .update({ read: true })
       .eq("user_id", userId)
-      .eq("read", false);
+      .eq("read", false)
+      .neq("type", "message");
 
     if (error) {
       console.error("Unable to mark notifications as read:", error);
@@ -405,8 +435,101 @@ const Notifications = () => {
     }
 
     setNotifications((prev) =>
-      prev.map((item) => item.type === "follow_request" ? item : { ...item, isUnread: false })
+      prev.map((item) => (
+        item.type === "follow_request" || item.type === "message"
+          ? item
+          : { ...item, isUnread: false }
+      ))
     );
+    refreshSidebarCounts();
+  };
+
+  const refreshSidebarCounts = () => {
+    void refreshCounts().catch((error: unknown) => {
+      console.error("Unable to refresh unread counts:", error);
+      toast.error("Unable to refresh unread counts", getErrorMessage(error, "Please try again."));
+    });
+  };
+
+  const toggleNotificationRead = async (item: NotificationItem) => {
+    if (!userId || busyNotificationId || item.type === "follow_request" || item.type === "message") return;
+    setBusyNotificationId(item.id);
+    const read = item.isUnread;
+
+    try {
+      const { data, error } = await createSupabaseBrowserClient()
+        .from("notifications")
+        .update({ read })
+        .eq("id", item.id)
+        .eq("user_id", userId)
+        .select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("This notification is no longer available.");
+
+      setNotifications((current) => current.map((notification) => (
+        notification.id === item.id
+          ? { ...notification, isUnread: !read }
+          : notification
+      )));
+      toast.success(read ? "Notification marked as read" : "Notification marked as unread");
+      refreshSidebarCounts();
+    } catch (error) {
+      console.error("Unable to update notification:", error);
+      toast.error("Unable to update notification", getErrorMessage(error, "Please try again."));
+    } finally {
+      setBusyNotificationId(null);
+    }
+  };
+
+  const deleteNotification = async (item: NotificationItem) => {
+    if (!userId || busyNotificationId || item.type === "follow_request" || item.type === "message") return;
+    setBusyNotificationId(item.id);
+
+    try {
+      const { data, error } = await createSupabaseBrowserClient()
+        .from("notifications")
+        .delete()
+        .eq("id", item.id)
+        .eq("user_id", userId)
+        .select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("This notification is no longer available.");
+
+      setNotifications((current) => current.filter((notification) => notification.id !== item.id));
+      toast.success("Notification deleted");
+      refreshSidebarCounts();
+    } catch (error) {
+      console.error("Unable to delete notification:", error);
+      toast.error("Unable to delete notification", getErrorMessage(error, "Please try again."));
+    } finally {
+      setBusyNotificationId(null);
+    }
+  };
+
+  const deleteAllNotifications = async () => {
+    if (!userId || isDeletingAll) return;
+    setIsDeletingAll(true);
+
+    try {
+      const { error } = await createSupabaseBrowserClient()
+        .from("notifications")
+        .delete()
+        .eq("user_id", userId);
+      if (error) throw error;
+
+      setNotifications((current) => current.filter((item) => item.type === "follow_request"));
+      setIsDeleteAllDialogOpen(false);
+      toast.success(
+        "Notifications deleted",
+        "Activity notifications were permanently deleted. Pending follow requests remain."
+      );
+      refreshSidebarCounts();
+    } catch (error) {
+      console.error("Unable to delete notifications:", error);
+      toast.error("Unable to delete notifications", getErrorMessage(error, "Please try again."));
+    } finally {
+      setIsDeletingAll(false);
+    }
   };
 
   return (
@@ -418,9 +541,19 @@ const Notifications = () => {
               <span className="text-xl font-bold">Notifications</span>
               <span className="text-xs text-muted-foreground">3 unreaded</span>
             </div>
-            <button onClick={() => void markAllAsRead()} className="text-xs text-muted-foreground transition-all duration-300 hover:bg-muted p-1 rounded-xs">
-              Mark all as read
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={!userId || isDeletingAll}
+                onClick={() => setIsDeleteAllDialogOpen(true)}
+                className="rounded-none border border-neutral-800 bg-neutral-950 px-3 py-1.5 text-xs text-neutral-300 transition-colors hover:bg-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Delete all
+              </button>
+              <button onClick={() => void markAllAsRead()} className="text-xs text-muted-foreground transition-all duration-300 hover:bg-muted p-1 rounded-xs">
+                Mark all as read
+              </button>
+            </div>
           </div>
           <div className="flex rounded-2xl p-1 border border-muted w-fit gap-1 bg-background">
             {(["all", "unreaded", "mentions"] as FilterTab[]).map((tab) => {
@@ -469,8 +602,8 @@ const Notifications = () => {
                     exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.15 } }}
                     transition={{ duration: 0.25, ease: "easeOut" }}
                     className={twMerge(
-                      "flex flex-row justify-between w-full p-4 items-center",
-                      item.isUnread ? "bg-muted/20" : "bg-background"
+                      "flex flex-row justify-between w-full p-4 items-center transition-colors",
+                      item.isUnread ? "bg-neutral-900/75" : "bg-neutral-950"
                     )}
                   >
                     <div className="flex flex-row gap-2 items-center">
@@ -480,7 +613,11 @@ const Notifications = () => {
                       </Avatar>
                       <div className="flex-col text-sm">
                         <div className="flex gap-1 items-center">
-                          <UserNameWithBadge userId={item.user.id} name={item.user.name} />
+                          <UserNameWithBadge
+                            userId={item.user.id}
+                            username={item.user.username}
+                            name={item.user.name}
+                          />
                           <span className="text-muted-foreground text-xs">{item.actionText}</span>
                         </div>
                         {item.commentOrSnippet ? (
@@ -489,12 +626,57 @@ const Notifications = () => {
                         <div className="text-xs text-muted-foreground text-[11px] font-light">{item.time}</div>
                       </div>
                     </div>
-                    <ReturnedElement
-                      item={item}
-                      onToggleFollow={toggleFollow}
-                      onRespondToFollowRequest={(request, accept) => void respondToFollowRequest(request, accept)}
-                      busyRequestId={busyRequestId}
-                    />
+                    <div className="flex items-center gap-2">
+                      {item.type !== "follow_request" && item.type !== "message" ? (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              type="button"
+                              aria-label="Notification actions"
+                              onClick={(event) => event.stopPropagation()}
+                              className="flex size-8 items-center justify-center rounded-none border border-transparent text-neutral-400 transition-colors hover:border-neutral-800 hover:bg-neutral-900 hover:text-neutral-100 focus-visible:border-neutral-700 focus-visible:outline-none"
+                            >
+                              <MoreVertical className="size-4" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent
+                            align="end"
+                            onClick={(event) => event.stopPropagation()}
+                            className="w-48 rounded-none border border-neutral-800 bg-neutral-950 text-neutral-100"
+                          >
+                            <DropdownMenuItem
+                              disabled={busyNotificationId !== null || isDeletingAll}
+                              onSelect={(event) => {
+                                event.stopPropagation();
+                                void toggleNotificationRead(item);
+                              }}
+                              className="justify-between rounded-none"
+                            >
+                              {item.isUnread ? "Mark as read" : "Mark as unread"}
+                              <Check className="size-4" />
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              variant="destructive"
+                              disabled={busyNotificationId !== null || isDeletingAll}
+                              onSelect={(event) => {
+                                event.stopPropagation();
+                                void deleteNotification(item);
+                              }}
+                              className="justify-between rounded-none"
+                            >
+                              Delete notification
+                              <Trash2 className="size-4" />
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      ) : null}
+                      <ReturnedElement
+                        item={item}
+                        onToggleFollow={toggleFollow}
+                        onRespondToFollowRequest={(request, accept) => void respondToFollowRequest(request, accept)}
+                        busyRequestId={busyRequestId}
+                      />
+                    </div>
                   </motion.div>
                 ))
               )}
@@ -502,6 +684,50 @@ const Notifications = () => {
           </div>
         </div>
       </div>
+
+      {isDeleteAllDialogOpen ? (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !isDeletingAll) {
+              setIsDeleteAllDialogOpen(false);
+            }
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-all-notifications-title"
+            aria-describedby="delete-all-notifications-description"
+            className="w-full max-w-sm rounded-none border border-neutral-800 bg-neutral-950 p-5 text-neutral-100 shadow-2xl"
+          >
+            <h2 id="delete-all-notifications-title" className="text-base font-semibold">
+              Delete all notifications?
+            </h2>
+            <p id="delete-all-notifications-description" className="mt-2 text-sm text-neutral-400">
+              This permanently deletes your activity notifications. Pending follow requests remain so you can still respond to them.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={isDeletingAll}
+                onClick={() => setIsDeleteAllDialogOpen(false)}
+                className="rounded-none border border-neutral-800 bg-neutral-900/50 px-3 py-2 text-sm text-neutral-200 hover:bg-neutral-900 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingAll}
+                onClick={() => void deleteAllNotifications()}
+                className="rounded-none border border-red-900/80 bg-red-950 px-3 py-2 text-sm font-medium text-red-100 hover:bg-red-900 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isDeletingAll ? "Deleting…" : "Delete all"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 };

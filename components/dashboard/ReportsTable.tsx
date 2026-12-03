@@ -158,6 +158,7 @@ export default function ReportsTable({
                       <div className="min-w-0">
                         <UserNameWithBadge
                           userId={report.reporterId}
+                          username={report.reporterUsername}
                           name={reporterName}
                           className="font-medium text-neutral-100"
                         />

@@ -104,6 +104,7 @@ export default function SearchRes({ query, onSelect }: SearchResProps) {
                     <span className="flex flex-col items-start justify-center gap-1">
                         <UserNameWithBadge
                             userId={user.id}
+                            username={user.username}
                             name={user.name}
                             className="text-sm text-primary"
                         />

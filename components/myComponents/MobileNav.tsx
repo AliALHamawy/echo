@@ -18,7 +18,7 @@ const rainbowClass = "stroke-[url(#rainbow-gradient)] drop-shadow-[0_0_8px_rgba(
 
 const MobileNav = () => {
     const pathname = usePathname(); 
-    const { notifications, messages, posts, markNotificationsRead, markMessagesRead, markPostsRead } = useUnreadCounts();
+    const { notifications, messages, posts, markMessagesRead, markPostsRead } = useUnreadCounts();
 
     // إخفاء المكون إذا كان المسار غير مدرج بالقائمة
     if (!allowedRoutes.includes(pathname)) return null;
@@ -57,7 +57,6 @@ const MobileNav = () => {
                             <Link
                                 href={item.href}
                                 onClick={() => {
-                                    if (item.href === "/notifications") markNotificationsRead();
                                     if (item.href === "/messages") markMessagesRead();
                                     if (item.href === "/") markPostsRead();
                                 }}

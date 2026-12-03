@@ -1,27 +1,75 @@
+"use client"
+
+import { useEffect, useState } from "react"
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuContent } from "@/components/ui/dropdown-menu";
-import { Ban, BellOff, Ellipsis, User, ChevronLeft } from "lucide-react";
-import Link from 'next/link';
-import UserNameWithBadge from "./UserNameWithBadge";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuContent, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { Ban, BellOff, Ellipsis, User, ChevronLeft, MessageSquareOff } from "lucide-react"
+import Link from 'next/link'
+import UserNameWithBadge from "./UserNameWithBadge"
 
 interface MessageHeaderProps {
-    name: string;
-    username: string;
-    lastSeen: string;
-    avtarImage: string;
-    avatarFallback: string;
-    profileUserId?: string;
+    name: string
+    username: string
+    lastSeen: string
+    avtarImage: string
+    avatarFallback: string
+    profileUserId?: string
+    blockedByCurrentUser: boolean
+    blockedCurrentUser: boolean
+    blockActionPending: boolean
+    onToggleBlock: () => Promise<void>
+    onClearConversation: () => Promise<boolean>
 }
 
-const MessageHeader = ({ name, username, lastSeen, avtarImage, avatarFallback, profileUserId }: MessageHeaderProps) => {
+const MessageHeader = ({
+    name,
+    username,
+    lastSeen,
+    avtarImage,
+    avatarFallback,
+    profileUserId,
+    blockedByCurrentUser,
+    blockedCurrentUser,
+    blockActionPending,
+    onToggleBlock,
+    onClearConversation,
+}: MessageHeaderProps) => {
+    const [clearDialogOpen, setClearDialogOpen] = useState(false)
+    const [isClearing, setIsClearing] = useState(false)
+
+    useEffect(() => {
+        if (!clearDialogOpen) return
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key === "Escape" && !isClearing) setClearDialogOpen(false)
+        }
+        window.addEventListener("keydown", closeOnEscape)
+        return () => window.removeEventListener("keydown", closeOnEscape)
+    }, [clearDialogOpen, isClearing])
+
+    const confirmClearConversation = async () => {
+        if (isClearing) return
+        setIsClearing(true)
+        try {
+            if (await onClearConversation()) setClearDialogOpen(false)
+        } finally {
+            setIsClearing(false)
+        }
+    }
+
+    const presenceText = blockedByCurrentUser
+        ? "You blocked this account"
+        : blockedCurrentUser
+            ? "This account blocked you"
+            : lastSeen
+
     return (
         <>
-            <div className="head border-b border-border p-3 py-4 flex items-center justify-between w-full bg-background z-50">
-                <div className="left flex items-center gap-3 justify-start">
-                    <Link href="/messages">
+            <div className="head z-50 flex w-full items-center justify-between border-b border-neutral-800 bg-neutral-950 p-3 py-4">
+                <div className="left flex items-center justify-start gap-3">
+                    <Link href="/messages" aria-label="Back to messages">
                         <ChevronLeft className='h-6 w-6 text-muted-foreground transition-colors duration-300 hover:text-foreground' />
                     </Link>
-                    <div className="flex justify-start items-center gap-3">
+                    <div className="flex items-center justify-start gap-3">
                         <Avatar className='h-8 w-8'>
                             <AvatarImage src={avtarImage} />
                             <AvatarFallback>{avatarFallback}</AvatarFallback>
@@ -29,28 +77,43 @@ const MessageHeader = ({ name, username, lastSeen, avtarImage, avatarFallback, p
                         <div className="flex flex-col">
                             <UserNameWithBadge
                                 userId={profileUserId}
+                                username={username}
                                 name={name}
-                                className="text-sm text-foreground leading-tight"
+                                className="text-sm leading-tight text-foreground"
                             />
                             <span className='text-xs text-muted-foreground'>{username}</span>
                         </div>
-                        {lastSeen && <span className='text-xs text-muted-foreground ml-2'>{lastSeen}</span>}
+                        {presenceText ? (
+                            <span className={blockedByCurrentUser || blockedCurrentUser
+                                ? "ml-2 text-xs text-amber-400"
+                                : "ml-2 text-xs text-muted-foreground"
+                            }>
+                                {presenceText}
+                            </span>
+                        ) : null}
                     </div>
                 </div>
                 <div className="right">
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <button className="outline-none hover:bg-muted/50 h-7 w-7 flex items-center justify-center group rounded-sm transition-colors">
-                                <Ellipsis className="text-foreground/40 transition-[0.3s] group-hover:text-foreground" width={17} />
+                            <button
+                                type="button"
+                                aria-label="Conversation settings"
+                                className="group flex h-8 w-8 items-center justify-center rounded-none border border-transparent outline-none transition-colors hover:border-neutral-800 hover:bg-neutral-900 focus-visible:border-neutral-700"
+                            >
+                                <Ellipsis className="text-foreground/60 transition-colors group-hover:text-foreground" width={17} />
                             </button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="rounded-none w-40">
+                        <DropdownMenuContent
+                            align="end"
+                            className="w-48 rounded-none border border-neutral-800 bg-neutral-950 text-neutral-100"
+                        >
                             <DropdownMenuItem className="rounded-none p-0" asChild>
                                 <Link
                                     href={profileUserId ? `/profile/${profileUserId}` : "/profile"}
                                     className="flex w-full items-center justify-between px-2 py-1.5"
                                 >
-                                    View Profile
+                                    View profile
                                     <User className="size-4" />
                                 </Link>
                             </DropdownMenuItem>
@@ -58,16 +121,73 @@ const MessageHeader = ({ name, username, lastSeen, avtarImage, avatarFallback, p
                                 Mute
                                 <BellOff className="size-4" />
                             </DropdownMenuItem>
-                            <DropdownMenuItem variant="destructive" className="justify-between rounded-none">
-                                Block
+                            <DropdownMenuSeparator className="bg-neutral-800" />
+                            <DropdownMenuItem
+                                variant={blockedByCurrentUser ? "default" : "destructive"}
+                                disabled={blockActionPending}
+                                onSelect={() => void onToggleBlock()}
+                                className="justify-between rounded-none"
+                            >
+                                {blockedByCurrentUser ? "Unblock" : "Block"}
                                 <Ban className="size-4" />
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                onSelect={() => setClearDialogOpen(true)}
+                                className="justify-between rounded-none"
+                            >
+                                Clear conversation
+                                <MessageSquareOff className="size-4" />
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>
             </div>
+
+            {clearDialogOpen ? (
+                <div
+                    className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget && !isClearing) {
+                            setClearDialogOpen(false)
+                        }
+                    }}
+                >
+                    <div
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby="clear-conversation-title"
+                        aria-describedby="clear-conversation-description"
+                        className="w-full max-w-sm rounded-none border border-neutral-800 bg-neutral-950 p-5 text-neutral-100 shadow-2xl"
+                    >
+                        <h2 id="clear-conversation-title" className="text-base font-semibold">
+                            Clear conversation?
+                        </h2>
+                        <p id="clear-conversation-description" className="mt-2 text-sm text-neutral-400">
+                            This removes the messages from your inbox only. The other person’s copy will remain.
+                        </p>
+                        <div className="mt-5 flex justify-end gap-2">
+                            <button
+                                type="button"
+                                disabled={isClearing}
+                                onClick={() => setClearDialogOpen(false)}
+                                className="rounded-none border border-neutral-800 bg-neutral-900/50 px-3 py-2 text-sm text-neutral-200 hover:bg-neutral-900 disabled:opacity-50"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                disabled={isClearing}
+                                onClick={() => void confirmClearConversation()}
+                                className="rounded-none border border-neutral-700 bg-neutral-100 px-3 py-2 text-sm font-medium text-neutral-950 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {isClearing ? "Clearing…" : "Clear for me"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            ) : null}
         </>
     )
 }
 
-export default MessageHeader;
+export default MessageHeader

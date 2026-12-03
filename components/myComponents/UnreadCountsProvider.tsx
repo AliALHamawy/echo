@@ -10,7 +10,8 @@ interface UnreadCounts {
     notifications: number
     messages: number
     posts: number
-    markNotificationsRead: () => void
+    markNotificationsRead: () => Promise<void>
+    refreshCounts: () => Promise<void>
     markMessagesRead: () => void
     markPostsRead: () => void
 }
@@ -19,11 +20,11 @@ const UnreadCountsContext = createContext<UnreadCounts | null>(null)
 
 export function UnreadCountsProvider({ children }: { children: React.ReactNode }) {
     const pathname = usePathname()
+    const previousPathname = useRef(pathname)
     const [userId, setUserId] = useState<string | null>(null)
     const [notifications, setNotifications] = useState(0)
     const [messages, setMessages] = useState(0)
     const [posts, setPosts] = useState(0)
-    const notificationSettingsRef = useRef(getNotificationPreferences(null))
 
     const loadCounts = useCallback(async () => {
         const client = createSupabaseBrowserClient()
@@ -45,14 +46,18 @@ export function UnreadCountsProvider({ children }: { children: React.ReactNode }
             console.error("Unable to load notification settings:", profileError)
         }
         const notificationSettings = getNotificationPreferences(profile?.settings)
-        notificationSettingsRef.current = notificationSettings
         let notInterestedAuthorIds: string[] = []
         try {
             notInterestedAuthorIds = await getNotInterestedAuthorIds(user.id)
         } catch (preferenceError) {
             console.error("Unable to load not-interested authors:", preferenceError)
         }
-        let notificationQuery = client.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("read", false)
+        let notificationQuery = client
+            .from("notifications")
+            .select("id", { count: "exact", head: true })
+            .eq("user_id", user.id)
+            .eq("read", false)
+            .neq("type", "message")
         if (notInterestedAuthorIds.length > 0) {
             notificationQuery = notificationQuery.not("actor_id", "in", `(${notInterestedAuthorIds.join(",")})`)
         }
@@ -60,9 +65,7 @@ export function UnreadCountsProvider({ children }: { children: React.ReactNode }
         if (enabledTypes.length > 0) notificationQuery = notificationQuery.in("type", enabledTypes)
         const [notificationResult, messageResult, followRequestResult] = await Promise.all([
             enabledTypes.length > 0 ? notificationQuery : Promise.resolve({ count: 0, error: null }),
-            notificationSettings.enabled && notificationSettings.messages
-                ? client.from("messages").select("id", { count: "exact", head: true }).eq("recipient", user.id).eq("read", false)
-                : Promise.resolve({ count: 0, error: null }),
+            client.from("messages").select("id", { count: "exact", head: true }).eq("recipient", user.id).eq("read", false),
             client.from("follow_requests").select("id", { count: "exact", head: true }).eq("target_id", user.id).eq("status", "pending"),
         ])
 
@@ -86,7 +89,10 @@ export function UnreadCountsProvider({ children }: { children: React.ReactNode }
             })
             .on("postgres_changes", { event: "UPDATE", schema: "public", table: "notifications" }, (payload) => {
                 if (payload.new.user_id !== userId) return
-                if (payload.old.read === false && payload.new.read === true) void loadCounts()
+                if (payload.old.read !== payload.new.read) void loadCounts()
+            })
+            .on("postgres_changes", { event: "DELETE", schema: "public", table: "notifications" }, (payload) => {
+                if (payload.old.user_id === userId) void loadCounts()
             })
             .on("postgres_changes", { event: "*", schema: "public", table: "follow_requests" }, (payload) => {
                 const newTargetId = (payload.new as { target_id?: string }).target_id
@@ -95,9 +101,7 @@ export function UnreadCountsProvider({ children }: { children: React.ReactNode }
             })
             .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (payload) => {
                 if (
-                    !notificationSettingsRef.current.enabled
-                    || !notificationSettingsRef.current.messages
-                    || payload.new.recipient !== userId
+                    payload.new.recipient !== userId
                     || payload.new.read !== false
                 ) return
                 setMessages((count) => count + 1)
@@ -116,23 +120,40 @@ export function UnreadCountsProvider({ children }: { children: React.ReactNode }
         return () => {
             void client.removeChannel(channel)
         }
-    }, [pathname, userId])
+    }, [loadCounts, pathname, userId])
 
-    const markNotificationsRead = useCallback(() => {
-        if (!userId) return
-        void createSupabaseBrowserClient()
+    const markNotificationsRead = useCallback(async () => {
+        const client = createSupabaseBrowserClient()
+        let targetUserId = userId
+        if (!targetUserId) {
+            const { data: { user }, error: userError } = await client.auth.getUser()
+            if (userError) {
+                console.error("Unable to load notification user:", userError)
+                return
+            }
+            targetUserId = user?.id ?? null
+        }
+        if (!targetUserId) return
+
+        const { error } = await client
             .from("notifications")
             .update({ read: true })
-            .eq("user_id", userId)
+            .eq("user_id", targetUserId)
             .eq("read", false)
-            .then(({ error }) => {
-                if (error) {
-                    console.error("Unable to mark notifications as read:", error)
-                    return
-                }
-                void loadCounts()
-            })
+            .neq("type", "message")
+        if (error) {
+            console.error("Unable to mark notifications as read:", error)
+            return
+        }
+        await loadCounts()
     }, [loadCounts, userId])
+
+    useEffect(() => {
+        if (previousPathname.current === "/notifications" && pathname !== "/notifications") {
+            void markNotificationsRead()
+        }
+        previousPathname.current = pathname
+    }, [markNotificationsRead, pathname])
 
     const markMessagesRead = useCallback(() => {
         setMessages(0)
@@ -153,9 +174,10 @@ export function UnreadCountsProvider({ children }: { children: React.ReactNode }
         messages,
         posts,
         markNotificationsRead,
+        refreshCounts: loadCounts,
         markMessagesRead,
         markPostsRead,
-    }), [markMessagesRead, markNotificationsRead, markPostsRead, messages, notifications, posts])
+    }), [loadCounts, markMessagesRead, markNotificationsRead, markPostsRead, messages, notifications, posts])
 
     return <UnreadCountsContext.Provider value={value}>{children}</UnreadCountsContext.Provider>
 }

@@ -318,6 +318,7 @@ const QuickPost = ({ onPostCreated }: QuickPostProps) => {
                                             <span className="min-w-0">
                                                 <UserNameWithBadge
                                                     userId={profile.id}
+                                                    username={profile.username}
                                                     name={profileName}
                                                     className="block min-w-0 text-sm font-medium"
                                                     nameClassName="truncate"

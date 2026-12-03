@@ -132,11 +132,6 @@ type NotificationAction =
         actorId: string
     }
     | {
-        type: "message"
-        userId: string
-        actorId: string
-    }
-    | {
         type: "like" | "comment" | "post"
         userId: string
         actorId: string
@@ -271,18 +266,6 @@ async function createNotificationsForRecord(
                 await insertNotificationSafely({
                     type: "follow",
                     userId: followingId,
-                    actorId,
-                })
-            }
-            return
-        }
-
-        if (name === "messages") {
-            const recipientId = String(record.recipient ?? values.recipient ?? "")
-            if (recipientId && recipientId !== actorId) {
-                await insertNotificationSafely({
-                    type: "message",
-                    userId: recipientId,
                     actorId,
                 })
             }

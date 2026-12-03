@@ -137,6 +137,7 @@ const PostComments = ({ postId, onCommentCountChange }: PostCommentsProps) => {
                         <div className="min-w-0 flex-1">
                             <UserNameWithBadge
                                 userId={comment.author}
+                                username={author?.username}
                                 name={name}
                                 className="text-xs font-semibold leading-4 text-foreground"
                             />

@@ -23,7 +23,7 @@ const Account = () => {
                     <AvatarFallback>{name.slice(0, 2).toUpperCase()}</AvatarFallback>
                 </Avatar>
                 <div className="hidden md:flex flex-col">
-                    <UserNameWithBadge userId={user?.id} name={name} className="gap-1.5 text-sm text-foreground" />
+                    <UserNameWithBadge userId={user?.id} username={user?.username || user?.userName} name={name} className="gap-1.5 text-sm text-foreground" />
                     <span className='text-xs text-muted-foreground'>@{user?.username || user?.userName || 'account'}</span>
                 </div>
         </Link>

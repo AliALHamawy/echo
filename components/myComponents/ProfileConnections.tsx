@@ -178,6 +178,7 @@ const ProfileConnections = ({ profileUserId, initialTab }: ProfileConnectionsPro
                                         <span className="flex min-w-0 flex-col">
                                             <UserNameWithBadge
                                                 userId={connection.id}
+                                                username={connection.username}
                                                 name={name}
                                                 className="truncate text-sm font-semibold text-foreground"
                                             />
