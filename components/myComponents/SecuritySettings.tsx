@@ -208,7 +208,7 @@ const SecuritySettings = () => {
           aria-modal="true"
           aria-labelledby="delete-account-title"
         >
-          <div className="w-full max-w-md border border-red-500/40 bg-neutral-950 p-6 shadow-xl">
+          <div className="w-full max-w-md border border-destructive/40 bg-card p-6 text-card-foreground shadow-xl">
             <div className="flex flex-col gap-2">
               <h2 id="delete-account-title" className="text-lg font-semibold">
                 Delete account?
@@ -225,7 +225,7 @@ const SecuritySettings = () => {
                 placeholder={username}
                 autoFocus
                 disabled={isDeleting}
-                className="mt-2 rounded-none bg-neutral-900/50 border-border"
+                className="mt-2 rounded-none bg-background border-border"
               />
               <div className="mt-4 flex justify-end gap-2">
                 <Button

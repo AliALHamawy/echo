@@ -28,6 +28,56 @@ export async function POST() {
     auth: { autoRefreshToken: false, persistSession: false },
   })
 
+  const bucket = admin.storage.from("media")
+  const folders = [user.id]
+  const paths: string[] = []
+
+  while (folders.length > 0) {
+    const folder = folders.pop()
+    if (!folder) continue
+
+    let offset = 0
+    while (true) {
+      const { data, error } = await bucket.list(folder, {
+        limit: 1000,
+        offset,
+        sortBy: { column: "name", order: "asc" },
+      })
+
+      if (error) {
+        console.error("Account media listing failed:", error)
+        return NextResponse.json(
+          { error: "Unable to remove your uploaded files. Your account was not deleted." },
+          { status: 500 }
+        )
+      }
+
+      const entries = data ?? []
+      for (const entry of entries) {
+        const path = `${folder}/${entry.name}`
+        if (entry.id === null) {
+          folders.push(path)
+        } else {
+          paths.push(path)
+        }
+      }
+
+      if (entries.length < 1000) break
+      offset += entries.length
+    }
+  }
+
+  for (let index = 0; index < paths.length; index += 1000) {
+    const { error } = await bucket.remove(paths.slice(index, index + 1000))
+    if (error) {
+      console.error("Account media deletion failed:", error)
+      return NextResponse.json(
+        { error: "Unable to remove your uploaded files. Your account was not deleted." },
+        { status: 500 }
+      )
+    }
+  }
+
   const { error } = await admin.auth.admin.deleteUser(user.id)
 
   if (error) {
