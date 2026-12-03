@@ -30,7 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SmoothCursor />
         <ThemeSync />
         <StoreProvider>
-        {children}
+          {children}
         </StoreProvider>
       </body>
     </html>
