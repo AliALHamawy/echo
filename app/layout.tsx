@@ -4,6 +4,7 @@ import "@/app/globals.css";
 import { SmoothCursor } from "@/components/ui/smooth-cursor";
 import ThemeSync from "@/components/myComponents/ThemeSync";
 import { StoreProvider } from "@/store/provider";
+import Toaster from "@/components/myComponents/Toaster";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <StoreProvider>
           {children}
         </StoreProvider>
+        <Toaster />
       </body>
     </html>
   );

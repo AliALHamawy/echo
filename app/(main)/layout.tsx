@@ -6,7 +6,6 @@ import LayoutHeader from "@/components/myComponents/LayoutHeader";
 import RightSidebar from "@/components/myComponents/RightSidebar";
 import SearchPopup from "@/components/myComponents/SearchPopup";
 import AuthGuard from "@/components/myComponents/AuthGuard";
-import Toaster from "@/components/myComponents/Toaster";
 import { UnreadCountsProvider } from "@/components/myComponents/UnreadCountsProvider";
 
 export default function MainLayout({
@@ -42,7 +41,6 @@ export default function MainLayout({
                 <RightSidebar />
             </div>
             <SearchPopup />
-            <Toaster />
             </div>
             </UnreadCountsProvider>
         </AuthGuard>

@@ -10,9 +10,12 @@ import { createSupabaseBrowserClient } from "@/lib/supabase"
 import { useRouter } from "next/navigation"
 import AuthAlert from "@/components/myComponents/AuthAlert"
 import Link from "next/link"
+import LoginIssueForm from "@/components/myComponents/LoginIssueForm"
+import { getSafeErrorMessage } from "@/lib/support-dashboard"
 
 const SignIn = () => {
     const router = useRouter()
+    const [showLoginIssueForm, setShowLoginIssueForm] = useState(false)
     const [formData, setFormData] = useState<{
         user: string
         pass: string
@@ -44,7 +47,7 @@ const SignIn = () => {
             if (error) throw error
             router.push("/")
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Unable to sign in.")
+            setError(getSafeErrorMessage(err, "Unable to sign in."))
         } finally {
             setIsSubmitting(false)
         }
@@ -92,13 +95,28 @@ const SignIn = () => {
                         "w-full text-background inline-flex text-center items-center justify-center font-medium p-1 bg-muted-foreground/90")}>Sign In</button>
 
                 </form>
-
                 <div className="relative py-2 text-center w-full my-1">
                     <span className="absolute inset-x-0 top-1/2 h-px bg-border"></span>
                     <span className="relative bg-background px-3 text-xs text-muted-foreground">Or continue with</span>
                 </div>
 
+
+
                 <GoogleGithub />
+                <div className="mt-3 w-full flex justify-center items-center flex-col gap-2">
+                    <button
+                        type="button"
+                        aria-expanded={showLoginIssueForm}
+                        aria-controls="login-issue-form"
+                        onClick={() => setShowLoginIssueForm((current) => !current)}
+                        className="rounded-none text-left text-sm text-muted-foreground underline decoration-neutral-700 underline-offset-4 hover:text-foreground"
+                    >
+                        Trouble signing in?
+                    </button>
+                    {showLoginIssueForm ? (
+                        <LoginIssueForm onClose={() => setShowLoginIssueForm(false)} />
+                    ) : null}
+                </div>
                 {error && <AuthAlert message={error} variant="error" />}
 
             </div>
