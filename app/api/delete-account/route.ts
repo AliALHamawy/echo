@@ -8,9 +8,16 @@ export async function POST() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
-  if (!url || !serviceRoleKey) {
+  if (!url) {
     return NextResponse.json(
-      { error: "Server is not configured for account deletion." },
+      { error: "Account deletion requires NEXT_PUBLIC_SUPABASE_URL in the server environment." },
+      { status: 500 }
+    )
+  }
+
+  if (!serviceRoleKey) {
+    return NextResponse.json(
+      { error: "Account deletion requires the server-only SUPABASE_SERVICE_ROLE_KEY environment variable." },
       { status: 500 }
     )
   }
