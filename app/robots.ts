@@ -1,8 +1,5 @@
 import type { MetadataRoute } from "next"
-
-const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim()
-const vercelUrl = process.env.VERCEL_URL?.trim()
-const baseUrl = configuredSiteUrl || (vercelUrl ? `https://${vercelUrl}` : "http://localhost:3000")
+import { SITE_URL } from "@/lib/site-url"
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -11,6 +8,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: ["/"],
       disallow: ["/api", "/dashboard"],
     },
-    sitemap: new URL("/sitemap.xml", baseUrl).toString(),
+    sitemap: new URL("/sitemap.xml", SITE_URL).toString(),
   }
 }

@@ -1,9 +1,6 @@
 import type { MetadataRoute } from "next"
 import { createSupabaseServerClient } from "@/lib/supabase-server"
-
-const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim()
-const vercelUrl = process.env.VERCEL_URL?.trim()
-const baseUrl = configuredSiteUrl || (vercelUrl ? `https://${vercelUrl}` : "http://localhost:3000")
+import { SITE_URL } from "@/lib/site-url"
 
 const staticRoutes = [
   { path: "/", changeFrequency: "daily", priority: 1 },
@@ -22,7 +19,7 @@ const profilePageSize = 1_000
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lastModified = new Date()
   const staticEntries: MetadataRoute.Sitemap = staticRoutes.map((route) => ({
-    url: new URL(route.path, baseUrl).toString(),
+    url: new URL(route.path, SITE_URL).toString(),
     lastModified,
     changeFrequency: route.changeFrequency,
     priority: route.priority,
@@ -54,7 +51,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [
       ...staticEntries,
       ...profiles.map((profile) => ({
-        url: new URL(`/profile/${encodeURIComponent(profile.id)}`, baseUrl).toString(),
+        url: new URL(`/profile/${encodeURIComponent(profile.id)}`, SITE_URL).toString(),
         lastModified,
         changeFrequency: "weekly" as const,
         priority: 0.7,

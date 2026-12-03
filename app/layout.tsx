@@ -5,6 +5,7 @@ import { SmoothCursor } from "@/components/ui/smooth-cursor";
 import ThemeSync from "@/components/myComponents/ThemeSync";
 import { StoreProvider } from "@/store/provider";
 import Toaster from "@/components/myComponents/Toaster";
+import { SITE_URL } from "@/lib/site-url";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,14 +17,8 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-const vercelUrl = process.env.VERCEL_URL?.trim();
-const siteUrl =
-  configuredSiteUrl ||
-  (vercelUrl ? `https://${vercelUrl}` : "http://localhost:3000");
-
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Echo",
     template: "%s | Echo",
