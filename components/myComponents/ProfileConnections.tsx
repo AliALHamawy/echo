@@ -21,6 +21,7 @@ interface ConnectionProfile {
 interface ProfileConnectionsProps {
     profileUserId: string;
     initialTab: ConnectionTab;
+    selectForMessage?: boolean;
 }
 
 const PAGE_SIZE = 50;
@@ -59,7 +60,7 @@ async function loadConnections(profileUserId: string, tab: ConnectionTab, offset
     };
 }
 
-const ProfileConnections = ({ profileUserId, initialTab }: ProfileConnectionsProps) => {
+const ProfileConnections = ({ profileUserId, initialTab, selectForMessage = false }: ProfileConnectionsProps) => {
     const [connections, setConnections] = useState<ConnectionProfile[]>([]);
     const [nextOffset, setNextOffset] = useState(0);
     const [hasMore, setHasMore] = useState(false);
@@ -115,25 +116,29 @@ const ProfileConnections = ({ profileUserId, initialTab }: ProfileConnectionsPro
 
     const activeLabel = initialTab === "followers" ? "Followers" : "Following";
     const profileHref = `/profile/${encodeURIComponent(profileUserId)}`;
+    const connectionsHref = (tab: ConnectionTab) =>
+        `${profileHref}/connections?tab=${tab}${selectForMessage ? "&intent=message" : ""}`;
 
     return (
         <section className="w-full min-h-full bg-background text-foreground">
             <header className="flex items-center gap-3 border-b border-border px-4 py-3">
                 <Link
-                    href={profileHref}
-                    aria-label="Back to profile"
+                    href={selectForMessage ? "/messages" : profileHref}
+                    aria-label={selectForMessage ? "Back to messages" : "Back to profile"}
                     className="flex h-9 w-9 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     <ArrowLeft className="h-4 w-4" />
                 </Link>
-                <h1 className="text-base font-semibold">{activeLabel}</h1>
+                <h1 className="text-base font-semibold">
+                    {selectForMessage ? "Start a conversation" : activeLabel}
+                </h1>
             </header>
 
             <nav aria-label="Profile connections" className="flex border-b border-border">
                 {(["followers", "following"] as const).map((tab) => (
                     <Link
                         key={tab}
-                        href={`${profileHref}/connections?tab=${tab}`}
+                        href={connectionsHref(tab)}
                         aria-current={initialTab === tab ? "page" : undefined}
                         className={`flex-1 border-b-2 px-4 py-3 text-center text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                             initialTab === tab
@@ -166,7 +171,16 @@ const ProfileConnections = ({ profileUserId, initialTab }: ProfileConnectionsPro
                             return (
                                 <li key={connection.id}>
                                     <Link
-                                        href={`/profile/${encodeURIComponent(connection.id)}`}
+                                        href={
+                                            selectForMessage
+                                                ? `/messages/singleMessage?userId=${encodeURIComponent(connection.id)}`
+                                                : `/profile/${encodeURIComponent(connection.id)}`
+                                        }
+                                        aria-label={
+                                            selectForMessage
+                                                ? `Start a conversation with ${name}`
+                                                : undefined
+                                        }
                                         className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                     >
                                         <Avatar className="h-10 w-10 shrink-0">

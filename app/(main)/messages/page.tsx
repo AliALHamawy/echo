@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { twMerge } from "tailwind-merge";
@@ -48,8 +48,6 @@ const Messages = () => {
   const [tab, setTab] = useState<FilterTab>("All");
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [showSearch, setShowSearch] = useState(false);
 
   const loadConversations = useCallback(async () => {
     const currentUser = backend.authStore.record;
@@ -167,58 +165,32 @@ const Messages = () => {
     };
   }, [loadConversations]);
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-
   const filteredConversations = useMemo(() => {
-    let list = conversations;
-
     if (tab === "Unreaded") {
-      list = list.filter((conversation) => (conversation.unreadCount ?? 0) > 0);
-    } else if (tab === "Archived") {
-      list = [];
+      return conversations.filter((conversation) => (conversation.unreadCount ?? 0) > 0);
     }
+    return tab === "Archived" ? [] : conversations;
+  }, [conversations, tab]);
 
-    if (!normalizedQuery) return list;
-
-    return list.filter((conversation) => {
-      const haystack = `${conversation.name} ${conversation.username ?? ""}`.toLowerCase();
-      return haystack.includes(normalizedQuery);
-    });
-  }, [conversations, normalizedQuery, tab]);
+  const currentUserId = backend.authStore.record?.id;
 
   return (
     <div className="flex flex-col w-full divide-y divide-border">
       <div className="flex justify-between p-4 items-center">
         <span>Messages</span>
-        <div className="flex gap-4 items-center">
-          <button
-            type="button"
-            aria-label="Search conversations"
-            onClick={() => setShowSearch((previous) => !previous)}
-            className="text-muted-foreground transition-colors duration-300 hover:text-foreground"
-          >
-            <Search height={20} width={20} />
-          </button>
-          <Link
-            href="/search"
-            className="text-muted-foreground transition-colors duration-300 hover:text-foreground"
-            aria-label="Start a conversation"
-          >
-            <Plus height={24} width={24} />
-          </Link>
+        <div className="flex items-center">
+          {currentUserId && (
+            <Link
+              href={`/profile/${encodeURIComponent(currentUserId)}/connections?tab=following&intent=message`}
+              className="text-muted-foreground transition-colors duration-300 hover:text-foreground"
+              aria-label="Start a conversation"
+              title="Start a conversation"
+            >
+              <Plus height={24} width={24} />
+            </Link>
+          )}
         </div>
       </div>
-
-      {showSearch && (
-        <div className="px-4 pb-4">
-          <input
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Search by name or username"
-            className="w-full border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-foreground/20"
-          />
-        </div>
-      )}
 
       <div>
         <div className="flex rounded-2xl p-4 w-fit bg-background">
