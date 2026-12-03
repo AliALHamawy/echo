@@ -1,5 +1,39 @@
+import type { Metadata } from "next"
 import TermsPrivacyContent from "@/components/myComponents/TermsPrivacyContent"
 import TermsPrivacyHeading from "@/components/myComponents/TermsPrivacyHeading"
+
+export const metadata: Metadata = {
+  title: "Terms of Service",
+  description:
+    "Read the terms that explain what you can expect from Echo and what Echo expects from its community.",
+  robots: { index: true, follow: true },
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    siteName: "Echo",
+    title: "Terms of Service | Echo",
+    description:
+      "Read the terms that explain what you can expect from Echo and what Echo expects from its community.",
+    images: [{
+      url: "/social.webp",
+      width: 1424,
+      height: 752,
+      alt: "Echo - a minimalist space for thoughts, connections, and real-time conversation.",
+    }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Terms of Service | Echo",
+    description:
+      "Read the terms that explain what you can expect from Echo and what Echo expects from its community.",
+    images: [{
+      url: "/social.webp",
+      width: 1424,
+      height: 752,
+      alt: "Echo - a minimalist space for thoughts, connections, and real-time conversation.",
+    }],
+  },
+}
 
 const Terms = () => {
   return (

@@ -9,6 +9,7 @@ import { toast } from "@/lib/toast";
 import MessageHeader from "@/components/myComponents/MessageHeader";
 import MessageList from "@/components/myComponents/MessageList";
 import MessageInput from "@/components/myComponents/MessageInput";
+import { ConversationSkeleton } from "@/components/ui/skeletons/ConversationSkeleton";
 import { ChatConversation } from "@/types/chat";
 import {
     blockUser,
@@ -357,6 +358,10 @@ const Page = () => {
     const currentUserInitials = getInitials(currentUser?.name || currentUser?.username || "Me");
     const hasMessages = messages.some((group) => group.items.length > 0);
 
+    if (loading) {
+        return <ConversationSkeleton />;
+    }
+
     return (
         <div className="flex flex-col h-full w-full overflow-hidden justify-between relative">
             <div className="shrink-0">
@@ -376,9 +381,7 @@ const Page = () => {
             </div>
 
             <div className="flex-1 overflow-y-auto no-scrollbar min-h-0 w-full">
-                {loading ? (
-                    <div className="p-6 text-sm text-muted-foreground">Loading conversation...</div>
-                ) : !otherUser ? (
+                {!otherUser ? (
                     <div className="p-6 text-sm text-muted-foreground">
                         {loadError || "No user found to message."}
                     </div>

@@ -64,7 +64,7 @@ const MessageHeader = ({
 
     return (
         <>
-            <div className="head z-50 flex w-full items-center justify-between border-b border-neutral-800 bg-neutral-950 p-3 py-4">
+            <div className="head z-50 flex w-full items-center justify-between border-b border-border bg-background p-3 py-4">
                 <div className="left flex items-center justify-start gap-3">
                     <Link href="/messages" aria-label="Back to messages">
                         <ChevronLeft className='h-6 w-6 text-muted-foreground transition-colors duration-300 hover:text-foreground' />
@@ -99,14 +99,14 @@ const MessageHeader = ({
                             <button
                                 type="button"
                                 aria-label="Conversation settings"
-                                className="group flex h-8 w-8 items-center justify-center rounded-none border border-transparent outline-none transition-colors hover:border-neutral-800 hover:bg-neutral-900 focus-visible:border-neutral-700"
+                                className="group flex h-8 w-8 items-center justify-center rounded-none border border-transparent outline-none transition-colors hover:border-border hover:bg-accent focus-visible:border-border"
                             >
                                 <Ellipsis className="text-foreground/60 transition-colors group-hover:text-foreground" width={17} />
                             </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent
                             align="end"
-                            className="w-48 rounded-none border border-neutral-800 bg-neutral-950 text-neutral-100"
+                            className="w-48 rounded-none border border-border bg-popover text-popover-foreground"
                         >
                             <DropdownMenuItem className="rounded-none p-0" asChild>
                                 <Link
@@ -121,7 +121,7 @@ const MessageHeader = ({
                                 Mute
                                 <BellOff className="size-4" />
                             </DropdownMenuItem>
-                            <DropdownMenuSeparator className="bg-neutral-800" />
+                            <DropdownMenuSeparator className="bg-border" />
                             <DropdownMenuItem
                                 variant={blockedByCurrentUser ? "default" : "destructive"}
                                 disabled={blockActionPending}

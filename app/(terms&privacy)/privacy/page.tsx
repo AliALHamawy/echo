@@ -1,5 +1,39 @@
+import type { Metadata } from "next"
 import TermsPrivacyContent from "@/components/myComponents/TermsPrivacyContent"
 import TermsPrivacyHeading from "@/components/myComponents/TermsPrivacyHeading"
+
+export const metadata: Metadata = {
+    title: "Privacy Policy",
+    description:
+        "Learn what information Echo collects, how it is used, and the privacy controls available to you.",
+    robots: { index: true, follow: true },
+    openGraph: {
+        type: "website",
+        locale: "en_US",
+        siteName: "Echo",
+        title: "Privacy Policy | Echo",
+        description:
+            "Learn what information Echo collects, how it is used, and the privacy controls available to you.",
+        images: [{
+            url: "/social.webp",
+            width: 1424,
+            height: 752,
+            alt: "Echo - a minimalist space for thoughts, connections, and real-time conversation.",
+        }],
+    },
+    twitter: {
+        card: "summary_large_image",
+        title: "Privacy Policy | Echo",
+        description:
+            "Learn what information Echo collects, how it is used, and the privacy controls available to you.",
+        images: [{
+            url: "/social.webp",
+            width: 1424,
+            height: 752,
+            alt: "Echo - a minimalist space for thoughts, connections, and real-time conversation.",
+        }],
+    },
+}
 
 const page = () => {
     return (

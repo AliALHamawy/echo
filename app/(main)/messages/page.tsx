@@ -266,8 +266,8 @@ const Messages = () => {
                 href={`/messages/singleMessage?userId=${item.userId}`}
                 key={item.id}
                 className={twMerge(
-                  "flex w-full justify-between p-4 transition-colors hover:bg-neutral-900/50",
-                  (item.unreadCount ?? 0) > 0 && "bg-neutral-900/30"
+                  "flex w-full justify-between p-4 transition-colors hover:bg-accent",
+                  (item.unreadCount ?? 0) > 0 && "bg-muted"
                 )}
               >
                 <div className="flex gap-4 items-center min-w-0">
@@ -293,7 +293,7 @@ const Messages = () => {
                     <div
                       className={twMerge(
                         "max-w-[14rem] truncate text-xs sm:max-w-xs",
-                        (item.unreadCount ?? 0) > 0 ? "text-neutral-100" : "text-neutral-500"
+                        (item.unreadCount ?? 0) > 0 ? "text-foreground" : "text-muted-foreground"
                       )}
                     >
                       {item.lastMessage}
@@ -303,7 +303,7 @@ const Messages = () => {
                 <div className="flex flex-col gap-1 text-end items-end shrink-0">
                   {item.time ? <span className="text-xs text-muted-foreground">{item.time}</span> : null}
                   {(item.unreadCount ?? 0) > 0 && (
-                    <span className="w-fit min-w-5 rounded-none border border-neutral-700 bg-neutral-100 px-1.5 py-0.5 text-center text-xs text-neutral-950">
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-center text-xs text-primary-foreground">
                       {item.unreadCount}
                     </span>
                   )}

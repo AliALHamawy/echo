@@ -1,12 +1,20 @@
 "use client";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
-import { Calendar, MoreHorizontal, Plus } from 'lucide-react'
+import { Ban, Calendar, Copy, LogOut, MoreHorizontal, Plus } from 'lucide-react'
 import { backend, type BackendRecord } from '@/lib/backend'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import QuickPost from '@/components/myComponents/QuickPost'
 import MyCard from '@/components/myComponents/MyCard'
-import { toPost, type Post } from '@/lib/posts'
+import { getErrorMessage, toPost, type Post } from '@/lib/posts'
+import { blockUser, fetchUserBlockStatuses, unblockUser, type UserBlockStatus } from '@/lib/messages'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useCallback, useEffect, useState } from 'react'
@@ -16,6 +24,7 @@ import { createSupabaseBrowserClient } from '@/lib/supabase'
 import { toast } from '@/lib/toast'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
+import { useRouter } from 'next/navigation'
 import UserNameWithBadge from './UserNameWithBadge'
 
 interface ProfilePageProps {
@@ -23,6 +32,7 @@ interface ProfilePageProps {
 }
 
 const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
+  const router = useRouter()
   const [isComposerOpen, setIsComposerOpen] = useState(false)
   const [mobileViewport, setMobileViewport] = useState<{ top: number; height: number } | null>(null)
   const isMobile = useIsMobile()
@@ -34,6 +44,12 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
   const [followerCount, setFollowerCount] = useState(0)
   const [followingCount, setFollowingCount] = useState(0)
   const [isFollowBusy, setIsFollowBusy] = useState(false)
+  const [blockStatus, setBlockStatus] = useState<UserBlockStatus>({
+    blockedByCurrentUser: false,
+    blockedCurrentUser: false,
+  })
+  const [isBlockStatusLoading, setIsBlockStatusLoading] = useState(false)
+  const [isBlockBusy, setIsBlockBusy] = useState(false)
   const [profileUser, setProfileUser] = useState<BackendRecord | null>(null)
   const [isProfileLoading, setIsProfileLoading] = useState(Boolean(profileUserId))
   const showProfileSkeleton = useDelayedLoading(isProfileLoading)
@@ -41,6 +57,42 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
   const user = profileUserId ? profileUser : currentUser
   const userId = user?.id
   const isOwnProfile = !profileUserId || profileUserId === currentUser?.id
+
+  useEffect(() => {
+    let cancelled = false
+
+    const loadBlockStatus = async () => {
+      if (isOwnProfile || !currentUser?.id || !userId) {
+        setBlockStatus({ blockedByCurrentUser: false, blockedCurrentUser: false })
+        setIsBlockStatusLoading(false)
+        return
+      }
+
+      setBlockStatus({ blockedByCurrentUser: false, blockedCurrentUser: false })
+      setIsBlockStatusLoading(true)
+      try {
+        const statuses = await fetchUserBlockStatuses(currentUser.id)
+        if (!cancelled) {
+          setBlockStatus(statuses.get(userId) ?? {
+            blockedByCurrentUser: false,
+            blockedCurrentUser: false,
+          })
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error('Unable to load profile block status:', error)
+          toast.error('Unable to load block status', getErrorMessage(error, 'Please try again.'))
+        }
+      } finally {
+        if (!cancelled) setIsBlockStatusLoading(false)
+      }
+    }
+
+    void loadBlockStatus()
+    return () => {
+      cancelled = true
+    }
+  }, [currentUser?.id, isOwnProfile, userId])
 
   useEffect(() => {
     if (!isComposerOpen || !isMobile) return
@@ -185,6 +237,53 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
     }
   }
 
+  const handleShareAccount = async () => {
+    const accountId = userId ?? profileUserId
+    if (!accountId) return
+
+    try {
+      await navigator.clipboard.writeText(
+        `${window.location.origin}/profile/${encodeURIComponent(accountId)}`
+      )
+      toast.success('Profile link copied', 'You can now share this account.')
+    } catch (error) {
+      console.error('Unable to copy profile link:', error)
+      toast.error('Unable to copy profile link', getErrorMessage(error, 'Please try again.'))
+    }
+  }
+
+  const handleBlockToggle = async () => {
+    if (!currentUser?.id || !userId || isBlockBusy) return
+
+    const shouldBlock = !blockStatus.blockedByCurrentUser
+    setIsBlockBusy(true)
+    try {
+      if (shouldBlock) {
+        await blockUser(currentUser.id, userId)
+      } else {
+        await unblockUser(currentUser.id, userId)
+      }
+      setBlockStatus((status) => ({ ...status, blockedByCurrentUser: shouldBlock }))
+      toast.success(
+        shouldBlock ? 'Account blocked' : 'Account unblocked',
+        shouldBlock ? 'You will no longer receive messages from this account.' : 'This account is unblocked.'
+      )
+    } catch (error) {
+      console.error('Unable to update profile block status:', error)
+      toast.error(
+        shouldBlock ? 'Unable to block account' : 'Unable to unblock account',
+        getErrorMessage(error, 'Please try again.')
+      )
+    } finally {
+      setIsBlockBusy(false)
+    }
+  }
+
+  const handleSignOut = () => {
+    backend.authStore.clear()
+    router.replace('/auth')
+  }
+
   const loadPosts = useCallback(async () => {
     if (!userId) return
     try {
@@ -279,13 +378,48 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
                 </Button>
               </>
             )}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="w-9 h-9 text-muted-foreground hover:text-foreground rounded-none"
-            >
-              <MoreHorizontal className="w-4 h-4" />
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Profile actions"
+                  className="w-9 h-9 text-muted-foreground hover:text-foreground rounded-none"
+                >
+                  <MoreHorizontal className="w-4 h-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48 rounded-none">
+                <DropdownMenuItem
+                  onSelect={() => void handleShareAccount()}
+                  className="justify-between rounded-none"
+                >
+                  Share account
+                  <Copy className="size-4" />
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {isOwnProfile ? (
+                  <DropdownMenuItem
+                    onSelect={handleSignOut}
+                    className="justify-between rounded-none"
+                  >
+                    Log out
+                    <LogOut className="size-4" />
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem
+                    onSelect={() => void handleBlockToggle()}
+                    disabled={isBlockStatusLoading || isBlockBusy || !currentUser?.id || !userId}
+                    variant={blockStatus.blockedByCurrentUser ? 'default' : 'destructive'}
+                    className="justify-between rounded-none"
+                  >
+                    {blockStatus.blockedByCurrentUser ? 'Unblock account' : 'Block account'}
+                    <Ban className="size-4" />
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
 

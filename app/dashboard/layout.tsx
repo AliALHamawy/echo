@@ -1,8 +1,26 @@
+import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import Logo from "@/components/myComponents/Logo"
 import { createSupabaseServerClient } from "@/lib/supabase-server"
 import { getSafeErrorMessage } from "@/lib/support-dashboard"
+
+export const metadata: Metadata = {
+  title: {
+    default: "Support dashboard",
+    template: "%s | Echo support",
+  },
+  robots: {
+    index: false,
+    follow: false,
+    googleBot: {
+      index: false,
+      follow: false,
+      noimageindex: true,
+      nosnippet: true,
+    },
+  },
+}
 
 export default async function SupportDashboardLayout({
   children,

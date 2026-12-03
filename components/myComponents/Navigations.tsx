@@ -9,6 +9,11 @@ import { BlurFade } from '../ui/blur-fade';
 import { motion } from 'framer-motion';
 import { useAnimatedTheme } from '@/hooks/useAnimatedTheme'; 
 import { useUnreadCounts } from './UnreadCountsProvider';
+import type { MouseEvent as ReactMouseEvent } from 'react';
+import { backend } from '@/lib/backend';
+import { getErrorMessage } from '@/lib/posts';
+import { applyTheme, type ThemePreference } from '@/lib/theme';
+import { toast } from '@/lib/toast';
 
 const navItems = [
     { id: 1, title: "Feeds", href: "/", icon: House },
@@ -24,6 +29,37 @@ const Navigations = () => {
     
     const { isDark, toggleTheme } = useAnimatedTheme("circle", 450);
     const { notifications, messages, posts, markMessagesRead, markPostsRead } = useUnreadCounts();
+
+    const handleThemeToggle = async (event: ReactMouseEvent<HTMLElement>) => {
+        const user = backend.authStore.record;
+        if (!user) {
+            toast.error("You must be signed in to save your theme.");
+            return;
+        }
+
+        const userSettings: Record<string, unknown> =
+            user.settings && typeof user.settings === "object" && !Array.isArray(user.settings)
+                ? user.settings as Record<string, unknown>
+                : {};
+        const previousTheme: ThemePreference =
+            userSettings.theme === "light" || userSettings.theme === "system"
+                ? userSettings.theme
+                : "dark";
+        const nextTheme: ThemePreference = isDark ? "light" : "dark";
+
+        toggleTheme(event);
+
+        try {
+            const updatedUser = await backend.collection("users").update(user.id, {
+                settings: { ...userSettings, theme: nextTheme },
+            });
+            backend.authStore.save(backend.authStore.token, updatedUser);
+        } catch (error) {
+            console.error("Unable to save theme preference:", error);
+            applyTheme(previousTheme);
+            toast.error("Unable to save theme", getErrorMessage(error, "Please try again."));
+        }
+    };
 
     return (
         <ul className="navContainer flex flex-col gap-1 font-medium text-muted-foreground text-sm w-fit sm:w-full" onMouseLeave={() => setHoveredId(null)}>
@@ -71,7 +107,7 @@ const Navigations = () => {
                 <li
                     onMouseEnter={() => setHoveredId(99)}
                     className="relative flex px-3 py-2 gap-2 rounded-sm items-center text-muted-foreground transition-colors duration-200 sm:w-full select-none z-10 hover:text-accent-foreground"
-                    onClick={(e) => toggleTheme(e)}
+                    onClick={(event) => void handleThemeToggle(event)}
                 >
                     {hoveredId === 99 && (
                         <motion.div

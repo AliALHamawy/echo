@@ -104,6 +104,14 @@ const Settings = () => {
     }
   }, [])
 
+  useEffect(() => backend.authStore.onChange(() => {
+    const savedSettings = backend.authStore.record?.settings
+    if (typeof savedSettings !== "object" || savedSettings === null) return
+    const theme = (savedSettings as Record<string, unknown>).theme
+    if (!isThemePreference(theme)) return
+    setSettings((current) => current.theme === theme ? current : { ...current, theme })
+  }), [])
+
   const updateSetting = <K extends keyof SettingsState>(key: K, value: SettingsState[K]) => {
     setSettings((current) => {
       const next = { ...current, [key]: value }

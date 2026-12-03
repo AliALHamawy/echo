@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Account from "@/components/myComponents/Account";
 import Logo from "@/components/myComponents/Logo";
 import MobileNav from "@/components/myComponents/MobileNav";
@@ -7,6 +8,39 @@ import RightSidebar from "@/components/myComponents/RightSidebar";
 import SearchPopup from "@/components/myComponents/SearchPopup";
 import AuthGuard from "@/components/myComponents/AuthGuard";
 import { UnreadCountsProvider } from "@/components/myComponents/UnreadCountsProvider";
+
+export const metadata: Metadata = {
+    title: "Feeds",
+    description: "Discover posts and conversations from people in your Echo community.",
+    robots: {
+        index: true,
+        follow: true,
+    },
+    openGraph: {
+        type: "website",
+        locale: "en_US",
+        siteName: "Echo",
+        title: "Feeds | Echo",
+        description: "Discover posts and conversations from people in your Echo community.",
+        images: [{
+            url: "/social.webp",
+            width: 1424,
+            height: 752,
+            alt: "Echo - a minimalist space for thoughts, connections, and real-time conversation.",
+        }],
+    },
+    twitter: {
+        card: "summary_large_image",
+        title: "Feeds | Echo",
+        description: "Discover posts and conversations from people in your Echo community.",
+        images: [{
+            url: "/social.webp",
+            width: 1424,
+            height: 752,
+            alt: "Echo - a minimalist space for thoughts, connections, and real-time conversation.",
+        }],
+    },
+};
 
 export default function MainLayout({
     children,
