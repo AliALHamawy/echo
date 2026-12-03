@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     "Echo is a quieter social space for sharing ideas, following people you care about, and having thoughtful conversations.",
   applicationName: "Echo",
   verification: {
-    google: "Vos0MPgzE49VM1cxEUkHLWTvTJjQArX4VQMBoUr0AKU",
+    google: "yguX-gtZmVQQVDdHjvByusOifCxVgIBqWeyHLpmKWLQ",
   },
   openGraph: {
     type: "website",
