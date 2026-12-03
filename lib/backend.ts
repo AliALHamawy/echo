@@ -518,6 +518,10 @@ export const backend = {
                         full_name: values.get("name"),
                         bio: values.get("bio"),
                     }
+                    const username = values.get("username")
+                    if (typeof username === "string") {
+                        updateValues.username = username
+                    }
                     for (const field of ["avatar", "cover"] as const) {
                         const file = values.get(field)
                         if (!(file instanceof File) || file.size === 0) continue

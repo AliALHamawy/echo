@@ -9,6 +9,7 @@ import { AtSign, FileText, Heart, MessageSquare } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { AnimatePresence, motion } from "framer-motion";
+import UserNameWithBadge from "@/components/myComponents/UserNameWithBadge";
 
 export type NotificationType = "follow" | "follow_request" | "message" | "comment" | "mention" | "like" | "post";
 
@@ -16,6 +17,7 @@ export interface NotificationItem {
   id: string;
   type: NotificationType;
   user: {
+    id?: string;
     name: string;
     initials: string;
     avatar?: string;
@@ -37,11 +39,13 @@ interface NotificationRecord {
   created_at: string;
   actor:
     | {
+        id: string;
         full_name: string | null;
         username: string;
         avatar_url: string | null;
       }
     | {
+        id: string;
         full_name: string | null;
         username: string;
         avatar_url: string | null;
@@ -90,6 +94,7 @@ const mapNotification = (record: NotificationRecord): NotificationItem => {
     id: record.id,
     type: record.type,
     user: {
+      id: actor?.id,
       name,
       initials: name.slice(0, 2).toUpperCase(),
       avatar: actor?.avatar_url ?? undefined,
@@ -223,7 +228,7 @@ const Notifications = () => {
       let notificationsQuery = supabase
         .from("notifications")
         .select(
-          "id, type, read, created_at, actor:profiles!notifications_actor_id_fkey(full_name, username, avatar_url)"
+          "id, type, read, created_at, actor:profiles!notifications_actor_id_fkey(id, full_name, username, avatar_url)"
         )
         .eq("user_id", user.id)
         .order("created_at", { ascending: false });
@@ -279,6 +284,7 @@ const Notifications = () => {
             followRequestId: request.id,
             requesterId: request.requester_id,
             user: {
+              id: request.requester_id,
               name,
               initials: name.slice(0, 2).toUpperCase(),
               avatar: profile?.avatar_url ?? undefined,
@@ -474,7 +480,7 @@ const Notifications = () => {
                       </Avatar>
                       <div className="flex-col text-sm">
                         <div className="flex gap-1 items-center">
-                          <span>{item.user.name}</span>
+                          <UserNameWithBadge userId={item.user.id} name={item.user.name} />
                           <span className="text-muted-foreground text-xs">{item.actionText}</span>
                         </div>
                         {item.commentOrSnippet ? (

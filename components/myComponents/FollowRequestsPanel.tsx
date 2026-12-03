@@ -5,6 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { createSupabaseBrowserClient } from "@/lib/supabase"
 import { toast } from "@/lib/toast"
+import UserNameWithBadge from "./UserNameWithBadge"
 
 interface FollowRequest {
     id: string
@@ -128,7 +129,11 @@ export default function FollowRequestsPanel() {
                                     <AvatarFallback>{request.name.slice(0, 2).toUpperCase()}</AvatarFallback>
                                 </Avatar>
                                 <span className="flex min-w-0 flex-col">
-                                    <span className="truncate text-xs font-semibold">{request.name}</span>
+                                    <UserNameWithBadge
+                                        userId={request.requesterId}
+                                        name={request.name}
+                                        className="truncate text-xs font-semibold"
+                                    />
                                     <span className="truncate text-[11px] text-muted-foreground">@{request.username}</span>
                                 </span>
                             </div>

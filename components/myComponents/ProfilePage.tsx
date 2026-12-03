@@ -16,6 +16,7 @@ import { createSupabaseBrowserClient } from '@/lib/supabase'
 import { toast } from '@/lib/toast'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
+import UserNameWithBadge from './UserNameWithBadge'
 
 interface ProfilePageProps {
   profileUserId?: string
@@ -290,7 +291,9 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
 
         <div className="flex flex-col gap-3">
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-foreground">{name}</h1>
+            <h1 className="text-xl font-bold tracking-tight text-foreground">
+              <UserNameWithBadge userId={userId} name={name} />
+            </h1>
             <span className="text-sm text-muted-foreground">@{username}</span>
           </div>
 

@@ -13,6 +13,7 @@ import {
   type PlatformReportStatus,
 } from "@/lib/support-dashboard"
 import { toast } from "@/lib/toast"
+import UserNameWithBadge from "@/components/myComponents/UserNameWithBadge"
 
 const STATUSES: PlatformReportStatus[] = ["open", "reviewed", "resolved"]
 
@@ -155,7 +156,11 @@ export default function ReportsTable({
                         </AvatarFallback>
                       </Avatar>
                       <div className="min-w-0">
-                        <p className="font-medium text-neutral-100">{reporterName}</p>
+                        <UserNameWithBadge
+                          userId={report.reporterId}
+                          name={reporterName}
+                          className="font-medium text-neutral-100"
+                        />
                         <p className="mt-1 text-neutral-400">
                           {report.reporterUsername
                             ? `@${report.reporterUsername.replace(/^@/, "")}`

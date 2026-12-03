@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { backend } from "@/lib/backend"
+import { createSupabaseBrowserClient } from "@/lib/supabase"
 import { ArrowLeft, ImagePlus, Save } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
@@ -13,6 +14,7 @@ import { useState } from "react"
 const EditProfile = () => {
     const user = backend.authStore.record
     const [name, setName] = useState(user?.name ?? "")
+    const [username, setUsername] = useState(user?.username ?? "")
     const [bio, setBio] = useState(user?.bio ?? "")
     const [avatarFile, setAvatarFile] = useState<File | null>(null)
     const [coverFile, setCoverFile] = useState<File | null>(null)
@@ -45,11 +47,33 @@ const EditProfile = () => {
             return
         }
 
+        const normalizedUsername = username.trim().replace(/^@/, "").toLowerCase()
+        if (!/^[a-z0-9_-]{1,64}$/.test(normalizedUsername)) {
+            setError("Username can contain only letters, numbers, underscores, or hyphens.")
+            return
+        }
+
         setIsSubmitting(true)
 
         try {
+            if (normalizedUsername !== user.username?.toLowerCase()) {
+                const { data: existingUser, error: usernameError } = await createSupabaseBrowserClient()
+                    .from("profiles")
+                    .select("id")
+                    .eq("username", normalizedUsername)
+                    .neq("id", user.id)
+                    .maybeSingle()
+
+                if (usernameError) throw usernameError
+                if (existingUser) {
+                    setError("That username is already taken.")
+                    return
+                }
+            }
+
             const formData = new FormData()
             formData.append("name", name.trim())
+            formData.append("username", normalizedUsername)
             formData.append("bio", bio.trim())
             if (avatarFile) {
                 formData.append("avatar", avatarFile)
@@ -60,11 +84,15 @@ const EditProfile = () => {
 
             const updatedUser = await backend.collection("users").update(user.id, formData)
             backend.authStore.save(backend.authStore.token, updatedUser)
+            setUsername(updatedUser.username ?? normalizedUsername)
             setSuccess("Profile updated.")
             setAvatarFile(null)
             setCoverFile(null)
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Unable to update your profile.")
+            const message = err instanceof Error ? err.message : "Unable to update your profile."
+            setError(/duplicate key|profiles_username_key/i.test(message)
+                ? "That username is already taken."
+                : message)
         } finally {
             setIsSubmitting(false)
         }
@@ -143,6 +171,25 @@ const EditProfile = () => {
                         required
                         className="rounded-none"
                     />
+                </label>
+
+                <label className="flex flex-col gap-2 text-sm font-medium">
+                    Username
+                    <Input
+                        value={username}
+                        onChange={(event) => setUsername(event.target.value)}
+                        placeholder="your_username"
+                        autoComplete="username"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        maxLength={64}
+                        pattern="[A-Za-z0-9_-]+"
+                        required
+                        className="rounded-none"
+                    />
+                    <span className="text-xs font-normal text-muted-foreground">
+                        Use letters, numbers, underscores, or hyphens. Usernames are unique.
+                    </span>
                 </label>
 
                 <label className="flex flex-col gap-2 text-sm font-medium">

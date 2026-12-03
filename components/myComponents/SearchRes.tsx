@@ -7,6 +7,7 @@ import { useDelayedLoading } from "@/lib/loading"
 import { createSupabaseBrowserClient } from "@/lib/supabase"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useState } from "react"
+import UserNameWithBadge from "./UserNameWithBadge"
 
 export interface SearchUser {
     id: string
@@ -101,7 +102,11 @@ export default function SearchRes({ query, onSelect }: SearchResProps) {
                         <AvatarFallback>{user.name.slice(0, 2).toUpperCase()}</AvatarFallback>
                     </Avatar>
                     <span className="flex flex-col items-start justify-center gap-1">
-                        <span className="text-sm text-primary">{user.name}</span>
+                        <UserNameWithBadge
+                            userId={user.id}
+                            name={user.name}
+                            className="text-sm text-primary"
+                        />
                         <span className="text-xs text-muted-foreground">@{user.username}</span>
                     </span>
                 </button>

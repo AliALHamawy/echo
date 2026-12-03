@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { backend } from "@/lib/backend";
 import { getErrorMessage } from "@/lib/posts";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
+import UserNameWithBadge from "./UserNameWithBadge";
 
 type ConnectionTab = "followers" | "following";
 
@@ -175,7 +176,11 @@ const ProfileConnections = ({ profileUserId, initialTab }: ProfileConnectionsPro
                                             </AvatarFallback>
                                         </Avatar>
                                         <span className="flex min-w-0 flex-col">
-                                            <span className="truncate text-sm font-semibold text-foreground">{name}</span>
+                                            <UserNameWithBadge
+                                                userId={connection.id}
+                                                name={name}
+                                                className="truncate text-sm font-semibold text-foreground"
+                                            />
                                             <span className="truncate text-xs text-muted-foreground">
                                                 @{connection.username || "account"}
                                             </span>

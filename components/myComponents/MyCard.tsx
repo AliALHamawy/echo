@@ -14,6 +14,7 @@ import { formatPostContent } from "@/lib/post-content";
 import { Textarea } from "@/components/ui/textarea";
 import { reportPost } from "@/lib/moderation";
 import { setAuthorPreference } from "@/lib/preferences";
+import UserNameWithBadge from "./UserNameWithBadge";
 
 interface MyCardProps {
     post: Post;
@@ -140,7 +141,11 @@ const MyCard = ({ post, onPostChanged, onPostDeleted, alwaysShowComments = false
                             <AvatarFallback>{name.slice(0, 2).toUpperCase()}</AvatarFallback>
                         </Avatar>
                         <div className="flex flex-col">
-                            <span className='text-sm text-foreground leading-tight hover:underline'>{name}</span>
+                            <UserNameWithBadge
+                                userId={post.authorId}
+                                name={name}
+                                className="text-sm text-foreground leading-tight hover:underline"
+                            />
                             <span className='text-xs text-muted-foreground hover:underline'>{userName}</span>
                         </div>
                     </Link>

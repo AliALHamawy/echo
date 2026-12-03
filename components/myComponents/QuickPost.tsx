@@ -7,6 +7,7 @@ import { ChevronDown, Globe, Lock, MessageCircle, Repeat, Users } from "lucide-r
 import type { LucideIcon } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuContent } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import UserNameWithBadge from "./UserNameWithBadge"
 import { backend } from "@/lib/backend";
 interface QuickPostProps {
     onPostCreated?: () => void
@@ -315,7 +316,12 @@ const QuickPost = ({ onPostCreated }: QuickPostProps) => {
                                                 <AvatarFallback className="rounded-none">{profileName.slice(0, 2).toUpperCase()}</AvatarFallback>
                                             </Avatar>
                                             <span className="min-w-0">
-                                                <span className="block truncate text-sm font-medium">{profileName}</span>
+                                                <UserNameWithBadge
+                                                    userId={profile.id}
+                                                    name={profileName}
+                                                    className="block min-w-0 text-sm font-medium"
+                                                    nameClassName="truncate"
+                                                />
                                                 <span className="block truncate text-xs text-muted-foreground">@{profile.username}</span>
                                             </span>
                                         </button>

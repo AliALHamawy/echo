@@ -14,7 +14,7 @@ export default function EchoLoadingScreen({
     >
       <div className={styles.loading}>
         <div className={styles.brand}>
-          <Logo myClassName="!flex text-3xl font-semibold" />
+          <Logo myClassName="!flex text-3xl font-semibold" animationDuration={0.12} />
         </div>
 
         <span className={styles.caption} aria-hidden="true">

@@ -2,6 +2,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuContent } from "@/components/ui/dropdown-menu";
 import { Ban, BellOff, Ellipsis, User, ChevronLeft } from "lucide-react";
 import Link from 'next/link';
+import UserNameWithBadge from "./UserNameWithBadge";
 
 interface MessageHeaderProps {
     name: string;
@@ -26,7 +27,11 @@ const MessageHeader = ({ name, username, lastSeen, avtarImage, avatarFallback, p
                             <AvatarFallback>{avatarFallback}</AvatarFallback>
                         </Avatar>
                         <div className="flex flex-col">
-                            <span className='text-sm text-foreground leading-tight'>{name}</span>
+                            <UserNameWithBadge
+                                userId={profileUserId}
+                                name={name}
+                                className="text-sm text-foreground leading-tight"
+                            />
                             <span className='text-xs text-muted-foreground'>{username}</span>
                         </div>
                         {lastSeen && <span className='text-xs text-muted-foreground ml-2'>{lastSeen}</span>}

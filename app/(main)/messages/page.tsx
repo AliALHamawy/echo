@@ -9,6 +9,7 @@ import Link from "next/link";
 import { backend, type BackendRecord } from "@/lib/backend";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { MessagesSkeleton } from "@/components/ui/skeletons/MessagesSkeleton";
+import UserNameWithBadge from "@/components/myComponents/UserNameWithBadge";
 import {
   buildConversationSummaries,
   fetchInboxMessages,
@@ -241,7 +242,11 @@ const Messages = () => {
                   </div>
                   <div className="flex-col text-sm min-w-0">
                     <div className="flex gap-1 items-center">
-                      <span className={twMerge((item.unreadCount ?? 0) > 0 && "font-semibold")}>{item.name}</span>
+                      <UserNameWithBadge
+                        userId={item.userId}
+                        name={item.name}
+                        className={twMerge((item.unreadCount ?? 0) > 0 && "font-semibold")}
+                      />
                     </div>
                     <div
                       className={twMerge(

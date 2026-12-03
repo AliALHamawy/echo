@@ -4,7 +4,7 @@ import Logo from "@/components/myComponents/Logo";
 export default function NotFound() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-12 px-6 text-center">
-      <Logo myClassName="!flex" />
+      <Logo myClassName="!flex" animationDuration={0.12} />
 
       <div className="flex max-w-lg flex-col items-center">
         <p className="font-mono text-sm tracking-[0.3em] text-muted-foreground">
