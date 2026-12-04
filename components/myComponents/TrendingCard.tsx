@@ -1,102 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { TrendingUp } from "lucide-react";
-import { getErrorMessage } from "@/lib/posts";
-import { extractHashtags, formatHashtagLabel, normalizeHashtag } from "@/lib/hashtags";
-import { createSupabaseBrowserClient } from "@/lib/supabase";
-
-interface TrendingTopic {
-    id: string;
-    tag: string;
-    title: string;
-    postCount: number;
-}
+import { useTrendingTopics } from "@/hooks/useTrendingTopics";
 
 const TrendingCard = () => {
-    const [topics, setTopics] = useState<TrendingTopic[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState("");
-
-    useEffect(() => {
-        let cancelled = false;
-
-        const loadTopics = async () => {
-            setIsLoading(true);
-            setError("");
-
-            try {
-                const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-                const client = createSupabaseBrowserClient();
-                const { data: { user }, error: authError } = await client.auth.getUser();
-                if (authError) throw authError;
-                if (!user) throw new Error("Sign in to view trending topics.");
-                const { data: viewer, error: viewerError } = await client
-                    .from("profiles")
-                    .select("country_region")
-                    .eq("id", user.id)
-                    .maybeSingle();
-                if (viewerError) throw viewerError;
-
-                const { data, error: queryError } = await client
-                    .from("posts")
-                    .select("content, author:profiles!posts_author_id_fkey(country_region)")
-                    .eq("visibility", "public")
-                    .gte("created_at", since)
-                    .limit(1000);
-                if (queryError) throw queryError;
-
-                const counts = new Map<string, { tag: string; count: number }>();
-                for (const post of data ?? []) {
-                    const author = Array.isArray(post.author) ? post.author[0] : post.author;
-                    if (
-                        viewer?.country_region
-                        && author?.country_region !== viewer.country_region
-                    ) continue;
-
-                    const tagsInPost = new Set(
-                        extractHashtags(post.content ?? "")
-                            .map(normalizeHashtag)
-                            .filter(Boolean)
-                    );
-
-                    for (const tag of tagsInPost) {
-                        const current = counts.get(tag);
-                        counts.set(tag, { tag, count: (current?.count ?? 0) + 1 });
-                    }
-                }
-
-                if (cancelled) return;
-
-                setTopics(
-                    [...counts.entries()]
-                        .map(([id, topic]) => ({
-                            id,
-                            tag: topic.tag,
-                            title: formatHashtagLabel(topic.tag),
-                            postCount: topic.count,
-                        }))
-                        .sort((left, right) => (
-                            right.postCount - left.postCount || left.title.localeCompare(right.title)
-                        ))
-                        .slice(0, 4)
-                );
-            } catch (loadError) {
-                if (!cancelled) {
-                    setError(getErrorMessage(loadError, "Could not load trending topics."));
-                }
-            } finally {
-                if (!cancelled) setIsLoading(false);
-            }
-        };
-
-        void loadTopics();
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+    const { topics, isLoading, error } = useTrendingTopics();
 
     return (
         <Card className="rounded-xl bg-background border overflow-hidden w-full max-w-sm p-0 gap-0">
