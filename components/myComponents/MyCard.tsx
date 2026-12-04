@@ -6,6 +6,7 @@ import { Ellipsis, Flag, Pencil, Sparkles, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuContent } from "@/components/ui/dropdown-menu";
 import type { Post } from "@/lib/posts";
 import { backend } from "@/lib/backend";
+import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { useEffect, useRef, useState } from "react";
 import PostActions from "./PostActions";
 import PostComments from "./PostComments";
@@ -71,6 +72,41 @@ const MyCard = ({ post, onPostChanged, onPostDeleted, alwaysShowComments = false
         document.addEventListener("mousedown", handleOutsideClick);
         return () => document.removeEventListener("mousedown", handleOutsideClick);
     }, [alwaysShowComments, showComments]);
+
+    useEffect(() => {
+        let active = true;
+        const client = createSupabaseBrowserClient();
+        const refreshCommentCount = async () => {
+            const { count, error } = await client
+                .from("comments")
+                .select("id", { count: "exact", head: true })
+                .eq("post_id", post.id);
+
+            if (error) {
+                console.error("Unable to load post comment count:", error);
+                return;
+            }
+            if (active) setCommentCount(count ?? 0);
+        };
+        const channel = client
+            .channel(`post-comment-count:${post.id}`)
+            .on("postgres_changes", {
+                event: "*",
+                schema: "public",
+                table: "comments",
+                filter: `post_id=eq.${post.id}`,
+            }, () => {
+                void refreshCommentCount();
+            })
+            .subscribe();
+
+        void refreshCommentCount();
+
+        return () => {
+            active = false;
+            void client.removeChannel(channel);
+        };
+    }, [post.id]);
 
     const openEditModal = () => {
         setEditContent(displayedContent);
