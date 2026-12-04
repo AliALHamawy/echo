@@ -3,7 +3,7 @@
 import { createSupabaseBrowserClient } from "@/lib/supabase"
 import { getNotInterestedAuthorIds } from "@/lib/preferences"
 import { getEnabledNotificationTypes, getNotificationPreferences } from "@/lib/notification-preferences"
-import { canShowBrowserNotifications, showBrowserNotification } from "@/lib/browser-notifications"
+import { canShowBrowserNotifications, triggerSystemNotification } from "@/lib/browser-notifications"
 import { usePathname } from "next/navigation"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 
@@ -112,12 +112,12 @@ export function UnreadCountsProvider({ children }: { children: React.ReactNode }
 
             const senderName = senderProfile?.full_name || senderProfile?.username || "Someone"
             const preview = record.text.trim().slice(0, 120) || "You have a new message."
-            showBrowserNotification(
-                "Echo — New Message",
-                `${senderName}: ${preview}`,
-                `echo-message:${record.id}`,
-                `/messages/singleMessage?userId=${encodeURIComponent(record.sender)}`
-            )
+            void triggerSystemNotification({
+                title: "Echo — New Message",
+                body: `${senderName}: ${preview}`,
+                tag: `echo-message:${record.id}`,
+                url: `/messages/singleMessage?userId=${encodeURIComponent(record.sender)}`,
+            })
         }
 
         const channel = client
@@ -132,12 +132,12 @@ export function UnreadCountsProvider({ children }: { children: React.ReactNode }
                 if (record.user_id !== userId) return
                 void loadCounts()
                 if (typeof document !== "undefined" && document.visibilityState === "hidden") {
-                    showBrowserNotification(
-                        "Echo — New Notification",
-                        browserNotificationBodies[record.type] ?? "You have new activity.",
-                        `echo-notification:${record.id}`,
-                        record.post_id ? `/posts/${record.post_id}` : "/notifications"
-                    )
+                    void triggerSystemNotification({
+                        title: "Echo — New Notification",
+                        body: browserNotificationBodies[record.type] ?? "You have new activity.",
+                        tag: `echo-notification:${record.id}`,
+                        url: record.post_id ? `/posts/${record.post_id}` : "/notifications",
+                    })
                 }
             })
             .on("postgres_changes", { event: "UPDATE", schema: "public", table: "notifications" }, (payload) => {

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import withSerwistInit from "@serwist/next";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseMediaPattern = supabaseUrl
@@ -6,10 +7,17 @@ const supabaseMediaPattern = supabaseUrl
   : undefined;
 
 const nextConfig: NextConfig = {
+  turbopack: {},
   images: {
     remotePatterns: supabaseMediaPattern ? [supabaseMediaPattern] : [],
     qualities: [70, 75],
   },
 };
 
-export default nextConfig;
+const withSerwist = withSerwistInit({
+  swSrc: "app/sw.ts",
+  swDest: "public/sw.js",
+  disable: process.env.NODE_ENV === "development",
+});
+
+export default withSerwist(nextConfig);

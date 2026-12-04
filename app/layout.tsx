@@ -1,10 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "@/app/globals.css";
 import { SmoothCursor } from "@/components/ui/smooth-cursor";
 import ThemeSync from "@/components/myComponents/ThemeSync";
 import { StoreProvider } from "@/store/provider";
 import Toaster from "@/components/myComponents/Toaster";
+import { PwaInstallProvider } from "@/components/myComponents/PwaInstallProvider";
 import { SITE_URL } from "@/lib/site-url";
 
 const geistSans = Geist({
@@ -26,6 +27,14 @@ export const metadata: Metadata = {
   description:
     "Echo is a quieter social space for sharing ideas, following people you care about, and having thoughtful conversations.",
   applicationName: "Echo",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Echo",
+  },
+  icons: {
+    apple: "/apple-touch-icon.png",
+  },
   verification: {
     google: "yguX-gtZmVQQVDdHjvByusOifCxVgIBqWeyHLpmKWLQ",
   },
@@ -61,6 +70,10 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = {
+  themeColor: "#000000",
+};
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -71,7 +84,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SmoothCursor />
         <ThemeSync />
         <StoreProvider>
-          {children}
+          <PwaInstallProvider>{children}</PwaInstallProvider>
         </StoreProvider>
         <Toaster />
       </body>

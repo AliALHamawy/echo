@@ -10,8 +10,9 @@ import { applyDisplayPreferences, type ThemePreference } from "@/lib/theme"
 import { toast } from "@/lib/toast"
 import { getErrorMessage } from "@/lib/posts"
 import { getBrowserNotificationsPreference, setBrowserNotificationsPreference } from "@/lib/browser-notifications"
+import { usePwaInstall } from "@/components/myComponents/PwaInstallProvider"
 import { AnimatePresence, motion } from "framer-motion"
-import { useEffect, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { twMerge } from "tailwind-merge"
 
 type FilterTab = "General" | "Apperance" | "Notifications" | "Security"
@@ -53,6 +54,20 @@ const defaultSettings: SettingsState = {
 const isThemePreference = (value: unknown): value is ThemePreference =>
   value === "light" || value === "dark" || value === "system"
 
+const subscribeToClientEnvironment = () => () => {}
+
+const getIosSafariInstallHint = () => {
+  const userAgent = window.navigator.userAgent
+  const isIos = /iPad|iPhone|iPod/.test(userAgent)
+    || (window.navigator.platform === "MacIntel" && window.navigator.maxTouchPoints > 1)
+  const isSafari = /Safari/.test(userAgent)
+    && !/(CriOS|FxiOS|EdgiOS|OPiOS)/.test(userAgent)
+  const isStandalone = window.matchMedia("(display-mode: standalone)").matches
+  return isIos && isSafari && !isStandalone
+}
+
+const getServerIosSafariInstallHint = () => false
+
 function isNotificationSettings(value: unknown): value is Partial<NotificationSettings> {
   return typeof value === "object" && value !== null
 }
@@ -81,6 +96,12 @@ const Settings = () => {
   const [saved, setSaved] = useState(false)
   const [browserNotificationsEnabled, setBrowserNotificationsEnabled] = useState(false)
   const [browserNotificationPermission, setBrowserNotificationPermission] = useState<NotificationPermission | "unsupported">("default")
+  const showIosInstallHint = useSyncExternalStore(
+    subscribeToClientEnvironment,
+    getIosSafariInstallHint,
+    getServerIosSafariInstallHint,
+  )
+  const { canInstallApp, installApp } = usePwaInstall()
 
   useEffect(() => {
     const syncBrowserNotificationSettings = () => {
@@ -174,6 +195,17 @@ const Settings = () => {
     } catch (error) {
       console.error("Unable to update browser notification preference:", error)
       toast.error("Unable to update browser notifications", getErrorMessage(error, "Please try again."))
+    }
+  }
+
+  const handleInstallApp = async () => {
+    try {
+      if (await installApp()) {
+        toast.success("Echo installed", "You can now open Echo from your apps.")
+      }
+    } catch (error) {
+      console.error("Unable to install Echo:", error)
+      toast.error("Unable to install Echo", getErrorMessage(error, "Please try again."))
     }
   }
 
@@ -285,6 +317,9 @@ const Settings = () => {
                       browserNotificationsEnabled={browserNotificationsEnabled}
                       browserNotificationPermission={browserNotificationPermission}
                       onBrowserNotificationsChange={(enabled) => void updateBrowserNotifications(enabled)}
+                      showIosInstallHint={showIosInstallHint}
+                      canInstallApp={canInstallApp}
+                      onInstallApp={() => void handleInstallApp()}
                     />
                   )}
                   <div className="flex items-center justify-end gap-3 m-3">

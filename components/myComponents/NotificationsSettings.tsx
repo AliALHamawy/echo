@@ -14,6 +14,9 @@ interface NotificationsSettingsProps {
   browserNotificationsEnabled: boolean
   browserNotificationPermission: NotificationPermission | "unsupported"
   onBrowserNotificationsChange: (enabled: boolean) => void
+  showIosInstallHint: boolean
+  canInstallApp: boolean
+  onInstallApp: () => void
 }
 
 const NotificationsSettings = ({
@@ -22,6 +25,9 @@ const NotificationsSettings = ({
   browserNotificationsEnabled,
   browserNotificationPermission,
   onBrowserNotificationsChange,
+  showIosInstallHint,
+  canInstallApp,
+  onInstallApp,
 }: NotificationsSettingsProps) => {
   const browserNotificationStatus = browserNotificationPermission === "unsupported"
     ? "Unavailable"
@@ -52,6 +58,21 @@ const NotificationsSettings = ({
               <p className="max-w-64 text-right text-xs text-muted-foreground">
                 Browser notifications are blocked. Allow them for Echo in your browser&apos;s site settings.
               </p>
+            )}
+            {showIosInstallHint && (
+              <p className="max-w-64 text-right text-xs text-muted-foreground">
+                To receive notifications on iOS, tap Share → Add to Home Screen first.
+              </p>
+            )}
+            {canInstallApp && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onInstallApp}
+                className="rounded-none border-neutral-800 text-xs"
+              >
+                Install App
+              </Button>
             )}
           </div>
         </SettibgCard>
