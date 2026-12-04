@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     siteName: "Echo",
-    title: "Terms of Service | Echo",
+    title: "Echo | Terms of Service",
     description:
       "Read the terms that explain what you can expect from Echo and what Echo expects from its community.",
     images: [{
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Terms of Service | Echo",
+    title: "Echo | Terms of Service",
     description:
       "Read the terms that explain what you can expect from Echo and what Echo expects from its community.",
     images: [{

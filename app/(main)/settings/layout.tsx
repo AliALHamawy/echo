@@ -9,20 +9,20 @@ const image = {
 }
 
 export const metadata: Metadata = {
-  title: { absolute: "Settings | Echo" },
+  title: { absolute: "Echo | Settings" },
   description,
   robots: { index: true, follow: true },
   openGraph: {
     type: "website",
     locale: "en_US",
     siteName: "Echo",
-    title: "Settings | Echo",
+    title: "Echo | Settings",
     description,
     images: [image],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Settings | Echo",
+    title: "Echo | Settings",
     description,
     images: [image],
   },

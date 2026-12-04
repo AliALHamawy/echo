@@ -22,6 +22,7 @@ import { ProfilePostsSkeleton, ProfileSkeleton } from '@/components/ui/skeletons
 import { useDelayedLoading } from '@/lib/loading'
 import { createSupabaseBrowserClient } from '@/lib/supabase'
 import { toast } from '@/lib/toast'
+import { getProfileHref } from '@/lib/profile'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
 import { useRouter } from 'next/navigation'
@@ -178,6 +179,7 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
 
   const name = user?.name || user?.username || user?.email || "Your account"
   const username = user?.username || user?.userName || "account"
+  const profileHref = getProfileHref(user?.username || user?.userName)
   const avatarPath = user?.avatar_url ?? user?.avatar
   const avatar = avatarPath
     ? backend.files.getURL(user, avatarPath)
@@ -238,12 +240,14 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
   }
 
   const handleShareAccount = async () => {
-    const accountId = userId ?? profileUserId
-    if (!accountId) return
+    if (!profileHref) {
+      toast.error('Unable to copy profile link', 'This account does not have a username yet.')
+      return
+    }
 
     try {
       await navigator.clipboard.writeText(
-        `${window.location.origin}/profile/${encodeURIComponent(accountId)}`
+        `${window.location.origin}${profileHref}`
       )
       toast.success('Profile link copied', 'You can now share this account.')
     } catch (error) {
@@ -447,9 +451,9 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
               <span className="font-bold text-foreground">{posts.length}</span>
               <span className="text-xs text-muted-foreground">Posts</span>
             </div>
-            {userId ? (
+            {userId && profileHref ? (
               <Link
-                href={`/profile/${encodeURIComponent(userId)}/connections?tab=followers`}
+                href={`${profileHref}/connections?tab=followers`}
                 className="flex items-center gap-1.5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="font-bold text-foreground">{followerCount}</span>
@@ -461,9 +465,9 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
                 <span className="text-xs text-muted-foreground">Followers</span>
               </div>
             )}
-            {userId ? (
+            {userId && profileHref ? (
               <Link
-                href={`/profile/${encodeURIComponent(userId)}/connections?tab=following`}
+                href={`${profileHref}/connections?tab=following`}
                 className="flex items-center gap-1.5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="font-bold text-foreground">{followingCount}</span>

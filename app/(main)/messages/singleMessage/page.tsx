@@ -351,7 +351,7 @@ const Page = () => {
     };
 
     const otherUserName = otherUser?.name || otherUser?.username || "Echo user";
-    const otherUserUsername = otherUser?.username ? `@${otherUser.username}` : "";
+    const otherUserUsername = otherUser?.username || "";
     const otherUserAvatar = getUserAvatarUrl(otherUser);
     const otherUserInitials = getInitials(otherUserName);
     const currentUserAvatar = getUserAvatarUrl(currentUser);

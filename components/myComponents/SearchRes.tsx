@@ -5,8 +5,10 @@ import { SearchSkeleton } from "@/components/ui/skeletons/SearchSkeleton"
 import { backend } from "@/lib/backend"
 import { useDelayedLoading } from "@/lib/loading"
 import { createSupabaseBrowserClient } from "@/lib/supabase"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import { useEffect, useState } from "react"
+import Link from "next/link"
+import { getProfileHref } from "@/lib/profile"
 import UserNameWithBadge from "./UserNameWithBadge"
 
 export interface SearchUser {
@@ -14,6 +16,7 @@ export interface SearchUser {
     name: string
     username: string
     avatar: string
+    profileHref: string
 }
 
 interface SearchResProps {
@@ -22,7 +25,6 @@ interface SearchResProps {
 }
 
 export default function SearchRes({ query, onSelect }: SearchResProps) {
-    const router = useRouter()
     const searchParams = useSearchParams()
     const searchQuery = query ?? searchParams.get("q") ?? ""
     const [users, setUsers] = useState<SearchUser[]>([])
@@ -55,14 +57,20 @@ export default function SearchRes({ query, onSelect }: SearchResProps) {
                 if (queryError) throw queryError
                 if (cancelled) return
 
-                setUsers((data ?? []).map((profile) => ({
-                    id: profile.id,
-                    name: profile.full_name || profile.username || "Echo user",
-                    username: profile.username || "account",
-                    avatar: profile.avatar_url
-                        ? backend.files.getURL(profile, profile.avatar_url)
-                        : "",
-                })))
+                setUsers((data ?? []).flatMap((profile) => {
+                    const profileHref = getProfileHref(profile.username)
+                    if (!profileHref) return []
+
+                    return [{
+                        id: profile.id,
+                        name: profile.full_name || profile.username || "Echo user",
+                        username: profile.username ?? "",
+                        avatar: profile.avatar_url
+                            ? backend.files.getURL(profile, profile.avatar_url)
+                            : "",
+                        profileHref,
+                    }]
+                }))
             } catch (queryError) {
                 if (!cancelled) {
                     setUsers([])
@@ -81,7 +89,6 @@ export default function SearchRes({ query, onSelect }: SearchResProps) {
 
     const handleSelect = (user: SearchUser) => {
         onSelect?.(`@${user.username}`)
-        router.push(`/profile/${user.id}`)
     }
 
     if (showSkeleton) return <SearchSkeleton variant="people" />
@@ -91,9 +98,9 @@ export default function SearchRes({ query, onSelect }: SearchResProps) {
     return (
         <div className="flex w-full flex-col items-start gap-3">
             {users.map((user) => (
-                <button
+                <Link
                     key={user.id}
-                    type="button"
+                    href={user.profileHref}
                     onClick={() => handleSelect(user)}
                     className="flex w-full cursor-pointer items-center gap-2 text-left"
                 >
@@ -110,7 +117,7 @@ export default function SearchRes({ query, onSelect }: SearchResProps) {
                         />
                         <span className="text-xs text-muted-foreground">@{user.username}</span>
                     </span>
-                </button>
+                </Link>
             ))}
         </div>
     )

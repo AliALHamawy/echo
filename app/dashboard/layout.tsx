@@ -7,8 +7,8 @@ import { getSafeErrorMessage } from "@/lib/support-dashboard"
 
 export const metadata: Metadata = {
   title: {
-    default: "Support dashboard",
-    template: "%s | Echo support",
+    default: "Echo | Support dashboard",
+    template: "Echo | %s",
   },
   robots: {
     index: false,

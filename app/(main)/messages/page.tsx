@@ -11,6 +11,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { MessagesSkeleton } from "@/components/ui/skeletons/MessagesSkeleton";
 import UserNameWithBadge from "@/components/myComponents/UserNameWithBadge";
 import { getErrorMessage } from "@/lib/posts";
+import { getProfileHref } from "@/lib/profile";
 import { toast } from "@/lib/toast";
 import {
   buildConversationSummaries,
@@ -172,16 +173,18 @@ const Messages = () => {
     return tab === "Archived" ? [] : conversations;
   }, [conversations, tab]);
 
-  const currentUserId = backend.authStore.record?.id;
+  const currentUser = backend.authStore.record;
+  const currentUserId = currentUser?.id;
+  const currentUserProfileHref = getProfileHref(currentUser?.username || currentUser?.userName);
 
   return (
     <div className="flex flex-col w-full divide-y divide-border">
       <div className="flex justify-between p-4 items-center">
         <span>Messages</span>
         <div className="flex items-center">
-          {currentUserId && (
+          {currentUserId && currentUserProfileHref && (
             <Link
-              href={`/profile/${encodeURIComponent(currentUserId)}/connections?tab=following&intent=message`}
+              href={`${currentUserProfileHref}/connections?tab=following&intent=message`}
               className="text-muted-foreground transition-colors duration-300 hover:text-foreground"
               aria-label="Start a conversation"
               title="Start a conversation"

@@ -5,6 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuContent, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Ban, BellOff, Ellipsis, User, ChevronLeft, MessageSquareOff } from "lucide-react"
 import Link from 'next/link'
+import { getProfileHref } from "@/lib/profile"
 import UserNameWithBadge from "./UserNameWithBadge"
 
 interface MessageHeaderProps {
@@ -61,6 +62,21 @@ const MessageHeader = ({
         : blockedCurrentUser
             ? "This account blocked you"
             : lastSeen
+    const profileHref = getProfileHref(username)
+    const avatar = (
+        <Avatar className='h-8 w-8'>
+            <AvatarImage src={avtarImage} />
+            <AvatarFallback>{avatarFallback}</AvatarFallback>
+        </Avatar>
+    )
+    const displayName = (
+        <UserNameWithBadge
+            userId={profileUserId}
+            username={username}
+            name={name}
+            className="text-sm leading-tight text-foreground"
+        />
+    )
 
     return (
         <>
@@ -70,18 +86,18 @@ const MessageHeader = ({
                         <ChevronLeft className='h-6 w-6 text-muted-foreground transition-colors duration-300 hover:text-foreground' />
                     </Link>
                     <div className="flex items-center justify-start gap-3">
-                        <Avatar className='h-8 w-8'>
-                            <AvatarImage src={avtarImage} />
-                            <AvatarFallback>{avatarFallback}</AvatarFallback>
-                        </Avatar>
+                        {profileHref
+                            ? <Link href={profileHref} aria-label={`View ${name}'s profile`}>{avatar}</Link>
+                            : avatar}
                         <div className="flex flex-col">
-                            <UserNameWithBadge
-                                userId={profileUserId}
-                                username={username}
-                                name={name}
-                                className="text-sm leading-tight text-foreground"
-                            />
-                            <span className='text-xs text-muted-foreground'>{username}</span>
+                            {profileHref
+                                ? <Link href={profileHref} className="hover:underline">{displayName}</Link>
+                                : displayName}
+                            {username && (
+                                profileHref
+                                    ? <Link href={profileHref} className='text-xs text-muted-foreground hover:underline'>@{username}</Link>
+                                    : <span className='text-xs text-muted-foreground'>@{username}</span>
+                            )}
                         </div>
                         {presenceText ? (
                             <span className={blockedByCurrentUser || blockedCurrentUser
@@ -108,15 +124,15 @@ const MessageHeader = ({
                             align="end"
                             className="w-48 rounded-none border border-border bg-popover text-popover-foreground"
                         >
-                            <DropdownMenuItem className="rounded-none p-0" asChild>
+                            {profileHref ? <DropdownMenuItem className="rounded-none p-0" asChild>
                                 <Link
-                                    href={profileUserId ? `/profile/${profileUserId}` : "/profile"}
+                                    href={profileHref}
                                     className="flex w-full items-center justify-between px-2 py-1.5"
                                 >
                                     View profile
                                     <User className="size-4" />
                                 </Link>
-                            </DropdownMenuItem>
+                            </DropdownMenuItem> : null}
                             <DropdownMenuItem className="justify-between rounded-none">
                                 Mute
                                 <BellOff className="size-4" />

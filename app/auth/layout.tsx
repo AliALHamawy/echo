@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     siteName: "Echo",
-    title: "Sign In or Sign Up | Echo",
+    title: "Echo | Sign In or Sign Up",
     description: "Join Echo to share ideas, follow people you care about, and take part in conversations.",
     images: [{
       url: "/social.webp",
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Sign In or Sign Up | Echo",
+    title: "Echo | Sign In or Sign Up",
     description: "Join Echo to share ideas, follow people you care about, and take part in conversations.",
     images: [{
       url: "/social.webp",

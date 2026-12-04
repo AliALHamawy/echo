@@ -10,7 +10,7 @@ import AuthGuard from "@/components/myComponents/AuthGuard";
 import { UnreadCountsProvider } from "@/components/myComponents/UnreadCountsProvider";
 
 export const metadata: Metadata = {
-    title: "Feeds",
+    title: { absolute: "Echo | Minimalist Social Feed" },
     description: "Discover posts and conversations from people in your Echo community.",
     robots: {
         index: true,
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
         type: "website",
         locale: "en_US",
         siteName: "Echo",
-        title: "Feeds | Echo",
+        title: "Echo | Minimalist Social Feed",
         description: "Discover posts and conversations from people in your Echo community.",
         images: [{
             url: "/social.webp",
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     },
     twitter: {
         card: "summary_large_image",
-        title: "Feeds | Echo",
+        title: "Echo | Minimalist Social Feed",
         description: "Discover posts and conversations from people in your Echo community.",
         images: [{
             url: "/social.webp",

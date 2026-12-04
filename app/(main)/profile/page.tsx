@@ -1,34 +1,19 @@
-import type { Metadata } from "next"
-import ProfilePage from '@/components/myComponents/ProfilePage'
+import { redirect } from "next/navigation"
+import { createSupabaseServerClient } from "@/lib/supabase-server"
+import { getProfileHref } from "@/lib/profile"
 
-const profileDescription = "View your Echo profile, posts, and connections."
-const profileImage = {
-  url: "/social.webp",
-  width: 1424,
-  height: 752,
-  alt: "Echo - a minimalist space for thoughts, connections, and real-time conversation.",
+export default async function ProfileRedirect() {
+  const supabase = await createSupabaseServerClient()
+  const { data: { user }, error: userError } = await supabase.auth.getUser()
+  if (userError) throw userError
+  if (!user) redirect("/auth")
+
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("username")
+    .eq("id", user.id)
+    .maybeSingle()
+  if (profileError) throw profileError
+
+  redirect(getProfileHref(profile?.username) ?? "/profile/edit")
 }
-
-export const metadata: Metadata = {
-  title: { absolute: "Your Profile | Echo" },
-  description: profileDescription,
-  robots: { index: true, follow: true },
-  openGraph: {
-    type: "website",
-    locale: "en_US",
-    siteName: "Echo",
-    title: "Your Profile | Echo",
-    description: profileDescription,
-    images: [profileImage],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Your Profile | Echo",
-    description: profileDescription,
-    images: [profileImage],
-  },
-}
-
-const Profile = () => <ProfilePage />
-
-export default Profile

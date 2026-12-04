@@ -20,8 +20,8 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Echo",
-    template: "%s | Echo",
+    default: "Echo | Minimalist Social Feed",
+    template: "Echo | %s",
   },
   description:
     "Echo is a quieter social space for sharing ideas, following people you care about, and having thoughtful conversations.",

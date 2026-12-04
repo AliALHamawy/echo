@@ -9,11 +9,12 @@ import { getErrorMessage } from "@/lib/posts";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { toast } from "@/lib/toast";
 import { twMerge } from "tailwind-merge";
+import { getProfileHref } from "@/lib/profile";
 
 interface SuggestedUser {
     id: string;
     name: string;
-    username: string;
+    username: string | null;
     image: string;
     following: boolean;
     requested: boolean;
@@ -88,7 +89,7 @@ const FollowingCard = () => {
                 setUsers((profiles ?? []).slice(0, 3).map((profile) => ({
                     id: profile.id,
                     name: profile.full_name || profile.username || "Echo user",
-                    username: profile.username || "account",
+                    username: profile.username,
                     image: profile.avatar_url
                         ? backend.files.getURL(profile, profile.avatar_url)
                         : "",
@@ -190,16 +191,10 @@ const FollowingCard = () => {
             ) : (
                 <>
                     <ul className="flex flex-col divide-y divide-border/50 m-0 p-0 pt-1">
-                        {users.map((user) => (
-                            <li
-                                key={user.id}
-                                className="flex items-center justify-between px-3.5 py-3 w-full hover:bg-muted/30 transition-colors"
-                            >
-                                <Link
-                                    href={`/profile/${user.id}`}
-                                    title={`View ${user.name}'s profile`}
-                                    className="flex min-w-0 items-center gap-2.5"
-                                >
+                        {users.map((user) => {
+                            const profileHref = getProfileHref(user.username);
+                            const identity = (
+                                <>
                                     <Avatar className="h-8 w-8 shrink-0">
                                         {user.image ? <AvatarImage src={user.image} alt={user.name} /> : null}
                                         <AvatarFallback className="text-[11px] font-semibold">
@@ -215,28 +210,47 @@ const FollowingCard = () => {
                                             {user.name}
                                         </span>
                                         <span className="truncate text-[11px] text-muted-foreground leading-tight">
-                                            @{user.username}
+                                            @{user.username || "account"}
                                         </span>
                                     </span>
-                                </Link>
+                                </>
+                            );
 
-                                <button
-                                    type="button"
-                                    aria-pressed={user.following}
-                                    aria-busy={pendingUserIds.has(user.id)}
-                                    disabled={pendingUserIds.has(user.id)}
-                                    onClick={() => void toggleFollow(user)}
-                                    className={twMerge(
-                                        "px-3.5 py-1 rounded-full text-xs font-medium transition-all duration-200 select-none shrink-0 border-0 disabled:cursor-not-allowed disabled:opacity-60",
-                                        user.following || user.requested
-                                            ? "bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                                            : "bg-transparent text-foreground hover:bg-accent"
-                                    )}
+                            return (
+                                <li
+                                    key={user.id}
+                                    className="flex items-center justify-between px-3.5 py-3 w-full hover:bg-muted/30 transition-colors"
                                 >
-                                    {user.following ? "Following" : user.requested ? "Request sent" : "Follow"}
-                                </button>
-                            </li>
-                        ))}
+                                    {profileHref ? (
+                                        <Link
+                                            href={profileHref}
+                                            title={`View ${user.name}'s profile`}
+                                            className="flex min-w-0 items-center gap-2.5"
+                                        >
+                                            {identity}
+                                        </Link>
+                                    ) : (
+                                        <div className="flex min-w-0 items-center gap-2.5">{identity}</div>
+                                    )}
+
+                                    <button
+                                        type="button"
+                                        aria-pressed={user.following}
+                                        aria-busy={pendingUserIds.has(user.id)}
+                                        disabled={pendingUserIds.has(user.id)}
+                                        onClick={() => void toggleFollow(user)}
+                                        className={twMerge(
+                                            "px-3.5 py-1 rounded-full text-xs font-medium transition-all duration-200 select-none shrink-0 border-0 disabled:cursor-not-allowed disabled:opacity-60",
+                                            user.following || user.requested
+                                                ? "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                                                : "bg-transparent text-foreground hover:bg-accent"
+                                        )}
+                                    >
+                                        {user.following ? "Following" : user.requested ? "Request sent" : "Follow"}
+                                    </button>
+                                </li>
+                            );
+                        })}
                     </ul>
                     {error && <p role="alert" className="px-3.5 pb-3 text-xs text-destructive">{error}</p>}
                 </>

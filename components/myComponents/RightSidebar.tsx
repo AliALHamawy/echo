@@ -8,7 +8,8 @@ import TrendingCard from "@/components/myComponents/TrendingCard";
 
 export default function RightSidebar() {
     const pathname = usePathname();
-    const isPage = pathname === "/" || pathname === "/profile" || pathname === "/search";
+    const isProfilePage = /^\/profile\/[^/]+$/.test(pathname) && pathname !== "/profile/edit";
+    const isPage = pathname === "/" || isProfilePage || pathname === "/search";
 
     if (!isPage) return null;
 

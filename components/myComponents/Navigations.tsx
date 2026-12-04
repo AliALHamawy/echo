@@ -14,18 +14,22 @@ import { backend } from '@/lib/backend';
 import { getErrorMessage } from '@/lib/posts';
 import { applyTheme, type ThemePreference } from '@/lib/theme';
 import { toast } from '@/lib/toast';
+import { getProfileHref } from '@/lib/profile';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
 
 const navItems = [
     { id: 1, title: "Feeds", href: "/", icon: House },
     { id: 2, title: "Messages", href: "/messages", icon: MessageSquare },
     { id: 3, title: "Notifications", href: "/notifications", icon: Bell },
-    { id: 4, title: "Profile", href: "/profile", icon: User },
+    { id: 4, title: "Profile", href: null, icon: User },
     { id: 5, title: "Settings", href: "/settings", icon: Settings },
 ];
 
 const Navigations = () => {
     const [hoveredId, setHoveredId] = useState<number | null>(null);
     const pathname = usePathname();
+    const currentUser = useCurrentUser();
+    const profileHref = getProfileHref(currentUser?.username || currentUser?.userName);
     
     const { isDark, toggleTheme } = useAnimatedTheme("circle", 450);
     const { notifications, messages, posts, markMessagesRead, markPostsRead } = useUnreadCounts();
@@ -65,14 +69,18 @@ const Navigations = () => {
         <ul className="navContainer flex flex-col gap-1 font-medium text-muted-foreground text-sm w-fit sm:w-full" onMouseLeave={() => setHoveredId(null)}>
             {navItems.map((item, idx) => {
                 const Icon = item.icon;
+                const href = item.href ?? profileHref;
+                if (!href) return null;
                 const isActive =
-                    item.href === "/"
+                    item.title === "Profile"
+                        ? pathname.startsWith(href)
+                        : item.href === "/"
                         ? pathname === "/"
-                        : pathname.startsWith(item.href);
+                        : pathname.startsWith(item.href ?? "");
                 return (
                     <BlurFade key={item.id} delay={0.05 + idx * 0.05} inView>
                         <Link
-                            href={item.href}
+                            href={href}
                             onClick={() => {
                                 if (item.href === "/messages") markMessagesRead();
                                 if (item.href === "/") markPostsRead();

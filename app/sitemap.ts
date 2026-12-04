@@ -2,12 +2,13 @@ import type { MetadataRoute } from "next"
 import { createSupabaseServerClient } from "@/lib/supabase-server"
 import { SITE_URL } from "@/lib/site-url"
 
+export const dynamic = "force-dynamic"
+
 const staticRoutes = [
   { path: "/", changeFrequency: "daily", priority: 1 },
   { path: "/auth", changeFrequency: "yearly", priority: 0.8 },
   { path: "/messages", changeFrequency: "daily", priority: 0.6 },
   { path: "/notifications", changeFrequency: "daily", priority: 0.6 },
-  { path: "/profile", changeFrequency: "weekly", priority: 0.7 },
   { path: "/settings", changeFrequency: "yearly", priority: 0.6 },
   { path: "/terms", changeFrequency: "yearly", priority: 0.4 },
   { path: "/privacy", changeFrequency: "yearly", priority: 0.4 },
@@ -27,12 +28,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     const supabase = await createSupabaseServerClient()
-    const profiles: { id: string }[] = []
+    const profiles: { username: string }[] = []
 
     for (let offset = 0; offset < maximumProfileUrls; offset += profilePageSize) {
       const { data, error } = await supabase
         .from("profiles")
-        .select("id")
+        .select("username")
         .eq("account_privacy", "public")
         .order("id")
         .range(offset, Math.min(offset + profilePageSize - 1, maximumProfileUrls - 1))
@@ -40,8 +41,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       if (error) throw error
 
       const page = (data ?? []).filter(
-        (profile): profile is { id: string } =>
-          typeof profile.id === "string" && profile.id.length > 0
+        (profile): profile is { username: string } =>
+          typeof profile.username === "string" && profile.username.length > 0
       )
       profiles.push(...page)
 
@@ -51,7 +52,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [
       ...staticEntries,
       ...profiles.map((profile) => ({
-        url: new URL(`/profile/${encodeURIComponent(profile.id)}`, SITE_URL).toString(),
+        url: new URL(`/profile/${encodeURIComponent(profile.username)}`, SITE_URL).toString(),
         lastModified,
         changeFrequency: "weekly" as const,
         priority: 0.7,

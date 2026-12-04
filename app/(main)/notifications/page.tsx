@@ -16,6 +16,8 @@ import { AtSign, Check, FileText, Heart, MessageSquare, MoreVertical, Trash2 } f
 import { useEffect, useId, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { AnimatePresence, motion } from "framer-motion";
+import Link from "next/link";
+import { getProfileHref } from "@/lib/profile";
 import UserNameWithBadge from "@/components/myComponents/UserNameWithBadge";
 
 export type NotificationType = "follow" | "follow_request" | "message" | "comment" | "mention" | "like" | "post";
@@ -593,7 +595,23 @@ const Notifications = () => {
                   There are no notifications yet.
                 </div>
               ) : (
-                filterdNotifications.map((item) => (
+                filterdNotifications.map((item) => {
+                  const profileHref = getProfileHref(item.user.username);
+                  const avatar = (
+                    <Avatar className="h-8 w-8">
+                      {item.user.avatar ? <AvatarImage src={item.user.avatar} /> : null}
+                      <AvatarFallback>{item.user.name.slice(0, 2).toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                  );
+                  const name = (
+                    <UserNameWithBadge
+                      userId={item.user.id}
+                      username={item.user.username}
+                      name={item.user.name}
+                    />
+                  );
+
+                  return (
                   <motion.div
                     key={item.id}
                     layout
@@ -607,17 +625,14 @@ const Notifications = () => {
                     )}
                   >
                     <div className="flex flex-row gap-2 items-center">
-                      <Avatar className="h-8 w-8">
-                        {item.user.avatar ? <AvatarImage src={item.user.avatar} /> : null}
-                        <AvatarFallback>{item.user.name.slice(0, 2).toUpperCase()}</AvatarFallback>
-                      </Avatar>
+                      {profileHref
+                        ? <Link href={profileHref} aria-label={`View ${item.user.name}'s profile`}>{avatar}</Link>
+                        : avatar}
                       <div className="flex-col text-sm">
                         <div className="flex gap-1 items-center">
-                          <UserNameWithBadge
-                            userId={item.user.id}
-                            username={item.user.username}
-                            name={item.user.name}
-                          />
+                          {profileHref
+                            ? <Link href={profileHref} className="hover:underline">{name}</Link>
+                            : name}
                           <span className="text-muted-foreground text-xs">{item.actionText}</span>
                         </div>
                         {item.commentOrSnippet ? (
@@ -678,7 +693,8 @@ const Notifications = () => {
                       />
                     </div>
                   </motion.div>
-                ))
+                  );
+                })
               )}
             </AnimatePresence>
           </div>

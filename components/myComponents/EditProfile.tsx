@@ -7,12 +7,14 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { backend } from "@/lib/backend"
 import { createSupabaseBrowserClient } from "@/lib/supabase"
+import { getProfileHref } from "@/lib/profile"
 import { ArrowLeft, ImagePlus, Save } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 
 const EditProfile = () => {
     const user = backend.authStore.record
+    const profileHref = getProfileHref(user?.username || user?.userName)
     const [name, setName] = useState(user?.name ?? "")
     const [username, setUsername] = useState(user?.username ?? "")
     const [bio, setBio] = useState(user?.bio ?? "")
@@ -102,7 +104,7 @@ const EditProfile = () => {
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-10">
             <div className="flex items-center gap-3">
                 <Link
-                    href="/profile"
+                    href={profileHref ?? "/auth"}
                     aria-label="Back to profile"
                     className="inline-flex h-9 w-9 items-center justify-center rounded-none border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >

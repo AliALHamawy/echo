@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { backend } from "@/lib/backend";
 import { getErrorMessage } from "@/lib/posts";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
+import { getProfileHref } from "@/lib/profile";
 import UserNameWithBadge from "./UserNameWithBadge";
 
 type ConnectionTab = "followers" | "following";
@@ -20,6 +21,7 @@ interface ConnectionProfile {
 
 interface ProfileConnectionsProps {
     profileUserId: string;
+    profileUsername: string;
     initialTab: ConnectionTab;
     selectForMessage?: boolean;
 }
@@ -60,7 +62,7 @@ async function loadConnections(profileUserId: string, tab: ConnectionTab, offset
     };
 }
 
-const ProfileConnections = ({ profileUserId, initialTab, selectForMessage = false }: ProfileConnectionsProps) => {
+const ProfileConnections = ({ profileUserId, profileUsername, initialTab, selectForMessage = false }: ProfileConnectionsProps) => {
     const [connections, setConnections] = useState<ConnectionProfile[]>([]);
     const [nextOffset, setNextOffset] = useState(0);
     const [hasMore, setHasMore] = useState(false);
@@ -115,7 +117,7 @@ const ProfileConnections = ({ profileUserId, initialTab, selectForMessage = fals
     };
 
     const activeLabel = initialTab === "followers" ? "Followers" : "Following";
-    const profileHref = `/profile/${encodeURIComponent(profileUserId)}`;
+    const profileHref = `/profile/${encodeURIComponent(profileUsername)}`;
     const connectionsHref = (tab: ConnectionTab) =>
         `${profileHref}/connections?tab=${tab}${selectForMessage ? "&intent=message" : ""}`;
 
@@ -167,40 +169,50 @@ const ProfileConnections = ({ profileUserId, initialTab, selectForMessage = fals
                             const avatar = connection.avatar_url
                                 ? backend.files.getURL(connection, connection.avatar_url)
                                 : undefined;
+                            const connectionHref = selectForMessage
+                                ? `/messages/singleMessage?userId=${encodeURIComponent(connection.id)}`
+                                : getProfileHref(connection.username);
+                            const identity = (
+                                <>
+                                    <Avatar className="h-10 w-10 shrink-0">
+                                        {avatar ? <AvatarImage src={avatar} alt={name} /> : null}
+                                        <AvatarFallback>
+                                            {name.slice(0, 2).toUpperCase()}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                    <span className="flex min-w-0 flex-col">
+                                        <UserNameWithBadge
+                                            userId={connection.id}
+                                            username={connection.username}
+                                            name={name}
+                                            className="truncate text-sm font-semibold text-foreground"
+                                        />
+                                        <span className="truncate text-xs text-muted-foreground">
+                                            @{connection.username || "account"}
+                                        </span>
+                                    </span>
+                                </>
+                            );
 
                             return (
                                 <li key={connection.id}>
-                                    <Link
-                                        href={
-                                            selectForMessage
-                                                ? `/messages/singleMessage?userId=${encodeURIComponent(connection.id)}`
-                                                : `/profile/${encodeURIComponent(connection.id)}`
-                                        }
-                                        aria-label={
-                                            selectForMessage
-                                                ? `Start a conversation with ${name}`
-                                                : undefined
-                                        }
-                                        className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                    >
-                                        <Avatar className="h-10 w-10 shrink-0">
-                                            {avatar ? <AvatarImage src={avatar} alt={name} /> : null}
-                                            <AvatarFallback>
-                                                {name.slice(0, 2).toUpperCase()}
-                                            </AvatarFallback>
-                                        </Avatar>
-                                        <span className="flex min-w-0 flex-col">
-                                            <UserNameWithBadge
-                                                userId={connection.id}
-                                                username={connection.username}
-                                                name={name}
-                                                className="truncate text-sm font-semibold text-foreground"
-                                            />
-                                            <span className="truncate text-xs text-muted-foreground">
-                                                @{connection.username || "account"}
-                                            </span>
-                                        </span>
-                                    </Link>
+                                    {connectionHref ? (
+                                        <Link
+                                            href={connectionHref}
+                                            aria-label={
+                                                selectForMessage
+                                                    ? `Start a conversation with ${name}`
+                                                    : undefined
+                                            }
+                                            className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        >
+                                            {identity}
+                                        </Link>
+                                    ) : (
+                                        <div className="flex items-center gap-3 px-4 py-3">
+                                            {identity}
+                                        </div>
+                                    )}
                                 </li>
                             );
                         })}

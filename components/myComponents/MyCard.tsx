@@ -14,6 +14,7 @@ import { formatPostContent } from "@/lib/post-content";
 import { Textarea } from "@/components/ui/textarea";
 import { reportPost } from "@/lib/moderation";
 import { setAuthorPreference } from "@/lib/preferences";
+import { getProfileHref } from "@/lib/profile";
 import UserNameWithBadge from "./UserNameWithBadge";
 
 interface MyCardProps {
@@ -37,6 +38,24 @@ const MyCard = ({ post, onPostChanged, onPostDeleted, alwaysShowComments = false
     const [modalError, setModalError] = useState("");
     const commentsRef = useRef<HTMLDivElement>(null);
     const isOwner = backend.authStore.record?.id === post.authorId;
+    const authorProfileHref = getProfileHref(userName);
+    const authorIdentity = (
+        <>
+            <Avatar className='h-8 w-8 cursor-pointer transition-opacity hover:opacity-80'>
+                {userAvatar ? <AvatarImage src={userAvatar} alt={`${name}'s avatar`} /> : null}
+                <AvatarFallback>{name.slice(0, 2).toUpperCase()}</AvatarFallback>
+            </Avatar>
+            <div className="flex flex-col">
+                <UserNameWithBadge
+                    userId={post.authorId}
+                    username={userName}
+                    name={name}
+                    className="text-sm text-foreground leading-tight hover:underline"
+                />
+                <span className='text-xs text-muted-foreground hover:underline'>{userName}</span>
+            </div>
+        </>
+    );
 
     useEffect(() => {
         if (alwaysShowComments || !showComments) return;
@@ -131,25 +150,17 @@ const MyCard = ({ post, onPostChanged, onPostDeleted, alwaysShowComments = false
         <Card className="post-card rounded-none p-5 bg-transparent border border-border transition-[0.3s] hover:border-foreground/15 outline-none">
             <div className="flex justify-between items-center">
                 <div className="flex justify-start items-center gap-3">
-                    <Link
-                        href={`/profile/${post.authorId}`}
-                        aria-label={`View ${name}'s profile`}
-                        className="flex items-center gap-3"
-                    >
-                        <Avatar className='h-8 w-8 cursor-pointer transition-opacity hover:opacity-80'>
-                            {userAvatar ? <AvatarImage src={userAvatar} alt={`${name}'s avatar`} /> : null}
-                            <AvatarFallback>{name.slice(0, 2).toUpperCase()}</AvatarFallback>
-                        </Avatar>
-                        <div className="flex flex-col">
-                            <UserNameWithBadge
-                                userId={post.authorId}
-                                username={userName}
-                                name={name}
-                                className="text-sm text-foreground leading-tight hover:underline"
-                            />
-                            <span className='text-xs text-muted-foreground hover:underline'>{userName}</span>
-                        </div>
-                    </Link>
+                    {authorProfileHref ? (
+                        <Link
+                            href={authorProfileHref}
+                            aria-label={`View ${name}'s profile`}
+                            className="flex items-center gap-3"
+                        >
+                            {authorIdentity}
+                        </Link>
+                    ) : (
+                        <div className="flex items-center gap-3">{authorIdentity}</div>
+                    )}
                     <span className='text-xs text-muted-foreground ml-2'>{createdAt}</span>
                 </div>
 

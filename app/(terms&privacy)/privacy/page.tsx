@@ -11,7 +11,7 @@ export const metadata: Metadata = {
         type: "website",
         locale: "en_US",
         siteName: "Echo",
-        title: "Privacy Policy | Echo",
+        title: "Echo | Privacy Policy",
         description:
             "Learn what information Echo collects, how it is used, and the privacy controls available to you.",
         images: [{
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     },
     twitter: {
         card: "summary_large_image",
-        title: "Privacy Policy | Echo",
+        title: "Echo | Privacy Policy",
         description:
             "Learn what information Echo collects, how it is used, and the privacy controls available to you.",
         images: [{

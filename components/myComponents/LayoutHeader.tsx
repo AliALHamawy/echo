@@ -9,7 +9,6 @@ const pageTitles: Record<string, string> = {
     "/": "Feeds",
     "/messages": "Messages",
     "/notifications": "Notifications",
-    "/profile": "Profile",
     "/settings": "Settings",
 };
 

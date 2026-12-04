@@ -4,24 +4,29 @@ import { Bell, House, MessageSquare, Settings, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useUnreadCounts } from "./UnreadCountsProvider";
+import { getProfileHref } from "@/lib/profile";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 
 const navItems = [
     { id: 1, title: "Messages", href: "/messages", icon: MessageSquare },
-    { id: 2, title: "Profile", href: "/profile", icon: User },
+    { id: 2, title: "Profile", href: null, icon: User },
     { id: 3, title: "Feeds", href: "/", icon: House },
     { id: 4, title: "Notifications", href: "/notifications", icon: Bell },
     { id: 5, title: "Settings", href: "/settings", icon: Settings },
 ];
 
-const allowedRoutes = ["/", "/profile", "/settings", "/messages", "/notifications"];
+const allowedRoutes = ["/", "/settings", "/messages", "/notifications"];
 const rainbowClass = "stroke-[url(#rainbow-gradient)] drop-shadow-[0_0_8px_rgba(168,85,247,0.6)]";
 
 const MobileNav = () => {
     const pathname = usePathname(); 
     const { notifications, messages, posts, markMessagesRead, markPostsRead } = useUnreadCounts();
+    const currentUser = useCurrentUser();
+    const profileHref = getProfileHref(currentUser?.username || currentUser?.userName);
+    const isProfilePage = /^\/profile\/[^/]+$/.test(pathname) && pathname !== "/profile/edit";
 
     // إخفاء المكون إذا كان المسار غير مدرج بالقائمة
-    if (!allowedRoutes.includes(pathname)) return null;
+    if (!allowedRoutes.includes(pathname) && !isProfilePage) return null;
 
     return (
         <div className="flex sm:hidden fixed h-15 w-[90%] bg-accent items-center justify-center rounded-4xl bottom-5 left-[50%] -translate-x-[50%] border border-border shadow-lg z-50">
@@ -50,12 +55,14 @@ const MobileNav = () => {
             <ul className="flex justify-between items-center w-full px-6">
                 {navItems.map((item) => {
                     const Icon = item.icon;
-                    const isActive = pathname === item.href;
+                    const href = item.href ?? profileHref;
+                    if (!href) return null;
+                    const isActive = pathname === href;
 
                     return (
                         <li key={item.id}>
                             <Link
-                                href={item.href}
+                                href={href}
                                 onClick={() => {
                                     if (item.href === "/messages") markMessagesRead();
                                     if (item.href === "/") markPostsRead();

@@ -1,6 +1,7 @@
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { normalizeHashtag } from "@/lib/hashtags"
+import { getProfileHref } from "@/lib/profile"
 
 const TOKEN_PATTERN = /(^|[\s([{/-])([@#][a-zA-Z0-9_]+)/g
 
@@ -16,15 +17,18 @@ export function formatPostContent(text: string): ReactNode {
 
         const token = match[2]
         if (token.startsWith("@")) {
-            parts.push(
-                <Link
-                    key={`${token}-${key++}`}
-                    href={`/profile/${encodeURIComponent(token.slice(1))}`}
-                    className="text-blue-500 hover:underline"
-                >
-                    {token}
-                </Link>
-            )
+            const profileHref = getProfileHref(token.slice(1))
+            parts.push(profileHref
+                ? (
+                    <Link
+                        key={`${token}-${key++}`}
+                        href={profileHref}
+                        className="text-blue-500 hover:underline"
+                    >
+                        {token}
+                    </Link>
+                )
+                : token)
         } else {
             const hashtag = normalizeHashtag(token)
             parts.push(

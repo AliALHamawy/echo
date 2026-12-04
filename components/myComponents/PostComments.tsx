@@ -10,6 +10,8 @@ import { Send, Trash2 } from "lucide-react"
 import { CommentSkeleton } from "@/components/ui/skeletons/CommentSkeleton"
 import { useCallback, useEffect, useState } from "react"
 import { formatPostContent } from "@/lib/post-content"
+import { getProfileHref } from "@/lib/profile"
+import Link from "next/link"
 import UserNameWithBadge from "./UserNameWithBadge"
 
 interface CommentRecord {
@@ -131,16 +133,30 @@ const PostComments = ({ postId, onCommentCountChange }: PostCommentsProps) => {
                 const name = author?.name || author?.username || "Echo user"
                 const avatarPath = author?.avatar_url ?? author?.avatar
                 const avatar = avatarPath ? backend.files.getURL(author, avatarPath) : undefined
+                const profileHref = getProfileHref(author?.username)
+                const avatarElement = (
+                    <Avatar className="size-8 shrink-0">
+                        <AvatarImage src={avatar} />
+                        <AvatarFallback className="text-[10px]">{name.slice(0, 2).toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                )
+                const authorName = (
+                    <UserNameWithBadge
+                        userId={comment.author}
+                        username={author?.username}
+                        name={name}
+                        className="text-xs font-semibold leading-4 text-foreground"
+                    />
+                )
                 return (
                     <div key={comment.id} className="group flex gap-3 border-b border-border/50 px-2 py-3 transition-colors last:border-b-0 hover:bg-muted/20">
-                        <Avatar className="size-8 shrink-0"><AvatarImage src={avatar} /><AvatarFallback className="text-[10px]">{name.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>
+                        {profileHref
+                            ? <Link href={profileHref} aria-label={`View ${name}'s profile`}>{avatarElement}</Link>
+                            : avatarElement}
                         <div className="min-w-0 flex-1">
-                            <UserNameWithBadge
-                                userId={comment.author}
-                                username={author?.username}
-                                name={name}
-                                className="text-xs font-semibold leading-4 text-foreground"
-                            />
+                            {profileHref
+                                ? <Link href={profileHref} className="hover:underline">{authorName}</Link>
+                                : authorName}
                             <p className="mt-0.5 break-words whitespace-pre-wrap text-sm leading-5 text-foreground/75">{formatPostContent(comment.content)}</p>
                         </div>
                         {backend.authStore.record?.id === comment.author && <button type="button" onClick={() => void deleteComment(comment.id)} aria-label="Delete comment" className="self-start p-1 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"><Trash2 className="size-3.5" /></button>}
