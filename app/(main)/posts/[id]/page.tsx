@@ -35,6 +35,15 @@ export default function PostRoute({ params }: PostRouteProps) {
         }
     }, [id])
 
+    const refreshPost = async () => {
+        const result = await fetchPostById(id)
+        if (result.error) {
+            setError(result.error)
+            return
+        }
+        if (result.post) setPost(result.post)
+    }
+
     if (loading) {
         return <p className="p-5 text-sm text-muted-foreground">Loading post...</p>
     }
@@ -52,7 +61,7 @@ export default function PostRoute({ params }: PostRouteProps) {
                 <ArrowLeft className="size-4" />
                 Back to feed
             </Link>
-            <MyCard post={post} alwaysShowComments onPostDeleted={() => router.push("/")} />
+            <MyCard post={post} alwaysShowComments onPostChanged={() => void refreshPost()} onPostDeleted={() => router.push("/")} />
         </main>
     )
 }

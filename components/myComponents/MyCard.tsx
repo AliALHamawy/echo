@@ -2,9 +2,9 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Ellipsis, Flag, Pencil, Sparkles, Trash2 } from "lucide-react";
+import { Ellipsis, Flag, Pencil, Pin, Sparkles, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuContent } from "@/components/ui/dropdown-menu";
-import type { Post } from "@/lib/posts";
+import { getErrorMessage, type Post } from "@/lib/posts";
 import { backend } from "@/lib/backend";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { useEffect, useRef, useState } from "react";
@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { reportPost } from "@/lib/moderation";
 import { setAuthorPreference } from "@/lib/preferences";
 import { getProfileHref } from "@/lib/profile";
+import { toast } from "@/lib/toast";
 import UserNameWithBadge from "./UserNameWithBadge";
 
 interface MyCardProps {
@@ -38,7 +39,9 @@ const MyCard = ({ post, onPostChanged, onPostDeleted, alwaysShowComments = false
     const [isSaving, setIsSaving] = useState(false);
     const [modalError, setModalError] = useState("");
     const commentsRef = useRef<HTMLDivElement>(null);
-    const isOwner = backend.authStore.record?.id === post.authorId;
+    const currentUser = backend.authStore.record;
+    const isOwner = currentUser?.id === post.authorId;
+    const canPinPost = isOwner && currentUser?.username?.toLowerCase() === "ali_alhamawy";
     const authorProfileHref = getProfileHref(userName);
     const authorIdentity = (
         <>
@@ -182,6 +185,36 @@ const MyCard = ({ post, onPostChanged, onPostDeleted, alwaysShowComments = false
         }
     };
 
+    const handlePinToggle = async () => {
+        const user = backend.authStore.record;
+        if (
+            !user
+            || user.id !== post.authorId
+            || user.username?.toLowerCase() !== "ali_alhamawy"
+            || isSaving
+        ) return;
+
+        setIsSaving(true);
+        try {
+            const { error } = await createSupabaseBrowserClient().rpc("set_creator_pinned_post", {
+                p_post_id: post.id,
+                p_is_pinned: !post.isPinned,
+            });
+            if (error) throw error;
+
+            onPostChanged?.();
+            toast.success(
+                post.isPinned ? "Post unpinned" : "Post pinned",
+                post.isPinned ? "The post was removed from the top of your feeds." : "The post now appears first in your feeds."
+            );
+        } catch (error) {
+            console.error("Unable to update pinned post:", error);
+            toast.error("Unable to update pinned post", getErrorMessage(error, "Please try again."));
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
     return (
         <Card className="post-card rounded-none p-5 bg-transparent border border-border transition-[0.3s] hover:border-foreground/15 outline-none">
             <div className="flex justify-between items-center">
@@ -213,6 +246,16 @@ const MyCard = ({ post, onPostChanged, onPostDeleted, alwaysShowComments = false
                                     Edit
                                     <Pencil className="size-4" />
                                 </DropdownMenuItem>
+                                {canPinPost && (
+                                    <DropdownMenuItem
+                                        disabled={isSaving}
+                                        onSelect={() => void handlePinToggle()}
+                                        className="justify-between rounded-none"
+                                    >
+                                        {post.isPinned ? "Unpin post" : "Pin post"}
+                                        <Pin className="size-4" />
+                                    </DropdownMenuItem>
+                                )}
                                 <DropdownMenuItem onSelect={() => { setModalError(""); setDeleteOpen(true) }} variant="destructive" className="justify-between rounded-none">
                                     Delete
                                     <Trash2 className="size-4" />
@@ -237,6 +280,13 @@ const MyCard = ({ post, onPostChanged, onPostDeleted, alwaysShowComments = false
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
+
+            {post.isPinned && (
+                <div className="mb-1 flex items-center gap-1 text-xs text-neutral-400">
+                    <Pin className="size-3" />
+                    <span>Pinned</span>
+                </div>
+            )}
 
             <CardContent className="whitespace-pre-wrap px-0 py-3 text-sm text-foreground/90">
                 {formatPostContent(displayedContent)}

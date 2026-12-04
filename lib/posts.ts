@@ -14,6 +14,7 @@ export interface Post {
     numberOfLikes: number
     numberOfComments: number
     numberOfShares: number
+    isPinned: boolean
     commentsEnabled: boolean
     likedByViewer: boolean
 }
@@ -27,6 +28,7 @@ type PostRecord = BackendRecord & {
     numberOfLikes?: number
     numberOfComments?: number
     likedByViewer?: boolean
+    is_pinned?: boolean
     expand?: {
         author?: BackendRecord & {
             name?: string
@@ -73,7 +75,17 @@ function isRenderableRecord(record: unknown): record is BackendRecord {
 
 export function toPosts(records: unknown): Post[] {
     if (!Array.isArray(records)) return []
-    return records.filter(isRenderableRecord).map(toPost)
+    return sortPostsPinnedFirst(records.filter(isRenderableRecord).map(toPost))
+}
+
+export function sortPostsPinnedFirst(posts: Post[]): Post[] {
+    return posts
+        .map((post, index) => ({ post, index }))
+        .sort((left, right) => (
+            Number(right.post.isPinned) - Number(left.post.isPinned)
+            || left.index - right.index
+        ))
+        .map(({ post }) => post)
 }
 
 export async function fetchFeedPosts(): Promise<{ posts: Post[]; error: string | null }> {
@@ -147,6 +159,7 @@ export function toPost(record: BackendRecord): Post {
         numberOfLikes: post.numberOfLikes ?? post.likes ?? 0,
         numberOfComments: post.numberOfComments ?? post.comments ?? 0,
         numberOfShares: 0,
+        isPinned: post.is_pinned === true,
         commentsEnabled: post.commentsEnabled !== false,
         likedByViewer: post.likedByViewer === true,
     }

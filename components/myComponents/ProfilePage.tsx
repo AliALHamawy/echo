@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import QuickPost from '@/components/myComponents/QuickPost'
 import MyCard from '@/components/myComponents/MyCard'
-import { getErrorMessage, toPost, type Post } from '@/lib/posts'
+import { getErrorMessage, sortPostsPinnedFirst, toPost, type Post } from '@/lib/posts'
 import { blockUser, fetchUserBlockStatuses, unblockUser, type UserBlockStatus } from '@/lib/messages'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -304,7 +304,7 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
         expand: 'author',
         requestKey: null,
       })
-      setPosts(records.map(toPost))
+      setPosts(sortPostsPinnedFirst(records.map(toPost)))
     } finally {
       setIsPostsLoading(false)
     }
