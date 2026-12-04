@@ -28,13 +28,13 @@ export default function manifest(): MetadataRoute.Manifest {
       },
       {
         src: "/icon-512x512.png",
-        sizes: "512x512",
+        sizes: "48x48",
         type: "image/png",
         purpose: "any",
       },
       {
         src: "/icon-512x512.png",
-        sizes: "512x512",
+        sizes: "48x48",
         type: "image/png",
         purpose: "maskable",
       },

@@ -320,7 +320,7 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
 
   return (
     showProfileSkeleton ? <ProfileSkeleton /> :
-    <div className="w-full bg-background text-foreground min-h-screen pb-20 md:pb-0">
+    <div className="w-full bg-background text-foreground min-h-screen">
       <div className="relative h-40 sm:h-52 w-full overflow-hidden bg-muted border-b border-border">
         {cover && (
           <Image
