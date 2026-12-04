@@ -16,13 +16,13 @@ export default function manifest(): MetadataRoute.Manifest {
     icons: [
       {
         src: "/icon-192x192.png",
-        sizes: "192x192",
+        sizes: "48x48",
         type: "image/png",
         purpose: "any",
       },
       {
         src: "/icon-192x192.png",
-        sizes: "192x192",
+        sizes: "48x48",
         type: "image/png",
         purpose: "maskable",
       },
