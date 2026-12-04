@@ -3,6 +3,7 @@
 import { createSupabaseBrowserClient } from "@/lib/supabase"
 import { getNotInterestedAuthorIds } from "@/lib/preferences"
 import { getEnabledNotificationTypes, getNotificationPreferences } from "@/lib/notification-preferences"
+import { canShowBrowserNotifications, showBrowserNotification } from "@/lib/browser-notifications"
 import { usePathname } from "next/navigation"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 
@@ -17,6 +18,23 @@ interface UnreadCounts {
 }
 
 const UnreadCountsContext = createContext<UnreadCounts | null>(null)
+
+const browserNotificationBodies: Record<string, string> = {
+    follow: "Someone started following you.",
+    follow_request: "Someone requested to follow you.",
+    comment: "Someone commented on your post.",
+    mention: "Someone mentioned you in a post.",
+    like: "Someone liked your post.",
+    post: "Someone shared a new post.",
+}
+
+function isViewingConversation(senderId: string) {
+    return typeof window !== "undefined"
+        && typeof document !== "undefined"
+        && document.visibilityState === "visible"
+        && window.location.pathname === "/messages/singleMessage"
+        && new URLSearchParams(window.location.search).get("userId") === senderId
+}
 
 export function UnreadCountsProvider({ children }: { children: React.ReactNode }) {
     const pathname = usePathname()
@@ -81,11 +99,46 @@ export function UnreadCountsProvider({ children }: { children: React.ReactNode }
 
     useEffect(() => {
         const client = createSupabaseBrowserClient()
+        const notifyIncomingMessage = async (record: { id: string; sender: string; text: string }) => {
+            if (!canShowBrowserNotifications() || isViewingConversation(record.sender)) return
+
+            const { data: senderProfile, error } = await client
+                .from("profiles")
+                .select("full_name, username")
+                .eq("id", record.sender)
+                .maybeSingle()
+            if (error) console.error("Unable to load message sender for browser notification:", error)
+            if (isViewingConversation(record.sender)) return
+
+            const senderName = senderProfile?.full_name || senderProfile?.username || "Someone"
+            const preview = record.text.trim().slice(0, 120) || "You have a new message."
+            showBrowserNotification(
+                "Echo — New Message",
+                `${senderName}: ${preview}`,
+                `echo-message:${record.id}`,
+                `/messages/singleMessage?userId=${encodeURIComponent(record.sender)}`
+            )
+        }
+
         const channel = client
             .channel("sidebar-unread-counts")
             .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, (payload) => {
-                if (payload.new.user_id !== userId) return
+                const record = payload.new as {
+                    id: string
+                    user_id: string
+                    type: string
+                    post_id: string | null
+                }
+                if (record.user_id !== userId) return
                 void loadCounts()
+                if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+                    showBrowserNotification(
+                        "Echo — New Notification",
+                        browserNotificationBodies[record.type] ?? "You have new activity.",
+                        `echo-notification:${record.id}`,
+                        record.post_id ? `/posts/${record.post_id}` : "/notifications"
+                    )
+                }
             })
             .on("postgres_changes", { event: "UPDATE", schema: "public", table: "notifications" }, (payload) => {
                 if (payload.new.user_id !== userId) return
@@ -100,11 +153,20 @@ export function UnreadCountsProvider({ children }: { children: React.ReactNode }
                 if (newTargetId === userId || oldTargetId === userId) void loadCounts()
             })
             .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (payload) => {
+                const record = payload.new as {
+                    id: string
+                    sender: string
+                    recipient: string
+                    text: string
+                    read: boolean
+                }
                 if (
-                    payload.new.recipient !== userId
-                    || payload.new.read !== false
+                    record.recipient !== userId
+                    || record.sender === userId
+                    || record.read
                 ) return
                 setMessages((count) => count + 1)
+                void notifyIncomingMessage(record)
             })
             .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, (payload) => {
                 if (payload.new.recipient !== userId) return

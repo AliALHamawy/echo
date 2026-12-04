@@ -1,5 +1,6 @@
 import SettibgCard from './SettibgCard'
 import { Switch } from '@/components/ui/switch'
+import { Button } from '@/components/ui/button'
 
 interface NotificationsSettingsProps {
   notifications: {
@@ -10,12 +11,50 @@ interface NotificationsSettingsProps {
     interactions: boolean
   }
   onChange: (key: keyof NotificationsSettingsProps["notifications"], value: boolean) => void
+  browserNotificationsEnabled: boolean
+  browserNotificationPermission: NotificationPermission | "unsupported"
+  onBrowserNotificationsChange: (enabled: boolean) => void
 }
 
-const NotificationsSettings = ({ notifications, onChange }: NotificationsSettingsProps) => {
+const NotificationsSettings = ({
+  notifications,
+  onChange,
+  browserNotificationsEnabled,
+  browserNotificationPermission,
+  onBrowserNotificationsChange,
+}: NotificationsSettingsProps) => {
+  const browserNotificationStatus = browserNotificationPermission === "unsupported"
+    ? "Unavailable"
+    : browserNotificationPermission === "denied"
+      ? "Blocked by browser"
+      : browserNotificationsEnabled && browserNotificationPermission === "granted"
+        ? "Enabled"
+        : "Disabled"
+
   return (
     <>
       <div className="divide-y divide-border ">
+        <SettibgCard labelHeading="Browser Notifications" labelDescription="Push / Desktop Notifications.">
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex items-center gap-3">
+              <span role="status" className="text-xs text-muted-foreground">{browserNotificationStatus}</span>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={browserNotificationPermission === "unsupported" || browserNotificationPermission === "denied"}
+                onClick={() => onBrowserNotificationsChange(!browserNotificationsEnabled)}
+                className="rounded-none border-neutral-800 text-xs"
+              >
+                {browserNotificationsEnabled ? "Disable" : "Enable"}
+              </Button>
+            </div>
+            {browserNotificationPermission === "denied" && (
+              <p className="max-w-64 text-right text-xs text-muted-foreground">
+                Browser notifications are blocked. Allow them for Echo in your browser&apos;s site settings.
+              </p>
+            )}
+          </div>
+        </SettibgCard>
         <SettibgCard labelHeading="Enable notifications" labelDescription="Master switch for all Echo alerts.">
           <Switch checked={notifications.enabled} onCheckedChange={(value) => onChange("enabled", value)} />
         </SettibgCard>

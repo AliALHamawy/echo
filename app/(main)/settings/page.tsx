@@ -9,6 +9,7 @@ import { backend } from "@/lib/backend"
 import { applyDisplayPreferences, type ThemePreference } from "@/lib/theme"
 import { toast } from "@/lib/toast"
 import { getErrorMessage } from "@/lib/posts"
+import { getBrowserNotificationsPreference, setBrowserNotificationsPreference } from "@/lib/browser-notifications"
 import { AnimatePresence, motion } from "framer-motion"
 import { useEffect, useState } from "react"
 import { twMerge } from "tailwind-merge"
@@ -78,6 +79,29 @@ const Settings = () => {
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [browserNotificationsEnabled, setBrowserNotificationsEnabled] = useState(false)
+  const [browserNotificationPermission, setBrowserNotificationPermission] = useState<NotificationPermission | "unsupported">("default")
+
+  useEffect(() => {
+    const syncBrowserNotificationSettings = () => {
+      if (typeof window === "undefined") return
+      const supported = "Notification" in window
+      setBrowserNotificationPermission(supported ? window.Notification.permission : "unsupported")
+      setBrowserNotificationsEnabled(
+        supported
+        && window.Notification.permission === "granted"
+        && getBrowserNotificationsPreference()
+      )
+    }
+
+    syncBrowserNotificationSettings()
+    window.addEventListener("focus", syncBrowserNotificationSettings)
+    window.addEventListener("storage", syncBrowserNotificationSettings)
+    return () => {
+      window.removeEventListener("focus", syncBrowserNotificationSettings)
+      window.removeEventListener("storage", syncBrowserNotificationSettings)
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -119,6 +143,38 @@ const Settings = () => {
       return next
     })
     setSaved(false)
+  }
+
+  const updateBrowserNotifications = async (enabled: boolean) => {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      setBrowserNotificationPermission("unsupported")
+      return
+    }
+
+    try {
+      if (!enabled) {
+        setBrowserNotificationsPreference(false)
+        setBrowserNotificationsEnabled(false)
+        return
+      }
+
+      const permission = window.Notification.permission === "default"
+        ? await window.Notification.requestPermission()
+        : window.Notification.permission
+      setBrowserNotificationPermission(permission)
+      if (permission !== "granted") {
+        setBrowserNotificationsPreference(false)
+        setBrowserNotificationsEnabled(false)
+        return
+      }
+
+      setBrowserNotificationsPreference(true)
+      setBrowserNotificationsEnabled(true)
+      toast.success("Browser notifications enabled", "Echo alerts can now appear on your desktop.")
+    } catch (error) {
+      console.error("Unable to update browser notification preference:", error)
+      toast.error("Unable to update browser notifications", getErrorMessage(error, "Please try again."))
+    }
   }
 
   const saveSettings = async () => {
@@ -226,6 +282,9 @@ const Settings = () => {
                       onChange={(key, value) =>
                         updateSetting("notifications", { ...settings.notifications, [key]: value })
                       }
+                      browserNotificationsEnabled={browserNotificationsEnabled}
+                      browserNotificationPermission={browserNotificationPermission}
+                      onBrowserNotificationsChange={(enabled) => void updateBrowserNotifications(enabled)}
                     />
                   )}
                   <div className="flex items-center justify-end gap-3 m-3">
