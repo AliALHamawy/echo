@@ -52,12 +52,13 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
   const [isBlockStatusLoading, setIsBlockStatusLoading] = useState(false)
   const [isBlockBusy, setIsBlockBusy] = useState(false)
   const [profileUser, setProfileUser] = useState<BackendRecord | null>(null)
-  const [isProfileLoading, setIsProfileLoading] = useState(Boolean(profileUserId))
+  const isOwnProfile = !profileUserId || profileUserId === currentUser?.id
+  const [loadedProfileId, setLoadedProfileId] = useState<string | null>(null)
+  const isProfileLoading = Boolean(profileUserId && !isOwnProfile && loadedProfileId !== profileUserId)
   const showProfileSkeleton = useDelayedLoading(isProfileLoading)
   const showPostsSkeleton = useDelayedLoading(isPostsLoading)
-  const user = profileUserId ? profileUser : currentUser
+  const user = isOwnProfile ? currentUser : profileUser
   const userId = user?.id
-  const isOwnProfile = !profileUserId || profileUserId === currentUser?.id
 
   useEffect(() => {
     let cancelled = false
@@ -157,6 +158,8 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
   useEffect(() => {
     if (!profileUserId || profileUserId === currentUser?.id) return
 
+    let cancelled = false
+
     const loadProfileUser = async () => {
       try {
         let record: BackendRecord
@@ -166,15 +169,19 @@ const ProfilePage = ({ profileUserId }: ProfilePageProps) => {
           const username = profileUserId.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
           record = await backend.collection('users').getFirstListItem(`username = "${username}"`, { requestKey: null })
         }
-        setProfileUser(record)
+        if (!cancelled) setProfileUser(record)
       } catch {
-        setProfileUser(null)
+        if (!cancelled) setProfileUser(null)
       } finally {
-        setIsProfileLoading(false)
+        if (!cancelled) setLoadedProfileId(profileUserId)
       }
     }
 
     void loadProfileUser()
+
+    return () => {
+      cancelled = true
+    }
   }, [currentUser?.id, profileUserId])
 
   const name = user?.name || user?.username || user?.email || "Your account"
