@@ -37,7 +37,7 @@ export default function LayoutHeader() {
                 </h1>
             )}
             {showMobileHeader && (
-                <h1 className="border-b h-15 shrink-0 sm:hidden flex items-center px-5 justify-between w-full">
+                <h1 className="fixed top-0 inset-x-0 z-20 bg-transparent backdrop-blur-md flex w-[90%] justify-between items-center h-15  sm:hidden border border-border rounded-4xl px-4  shadow-lg left-[50%] -translate-x-[50%] translate-y-4">
                     <Logo myClassName="flex" />
                     <Link href="/mobileSearch" className=""><Search className="h-6 w-6 p-1 hover:bg-muted transition-all duration-300"/></Link>
                 </h1>
