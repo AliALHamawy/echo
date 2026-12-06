@@ -1,6 +1,6 @@
 'use client';
 
-import { Bell, House, MessageSquare, Settings, User } from "lucide-react";
+import { Bell, House, MessageSquare, Search, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useUnreadCounts } from "./UnreadCountsProvider";
@@ -8,11 +8,10 @@ import { getProfileHref } from "@/lib/profile";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 
 const navItems = [
-    { id: 1, title: "Messages", href: "/messages", icon: MessageSquare },
-    { id: 2, title: "Profile", href: null, icon: User },
-    { id: 3, title: "Feeds", href: "/", icon: House },
-    { id: 4, title: "Notifications", href: "/notifications", icon: Bell },
-    { id: 5, title: "Settings", href: "/settings", icon: Settings },
+    { id: 1, title: "Feeds", href: "/", icon: House },
+    { id: 2, title: "Search", href: "/mobileSearch", icon: Search },
+    { id: 3, title: "Messages", href: "/messages", icon: MessageSquare },
+    { id: 4, title: "Profile", href: null, icon: User },
 ];
 
 const allowedRoutes = ["/", "/settings", "/messages", "/notifications"];

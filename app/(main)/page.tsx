@@ -74,7 +74,7 @@ export default function Home() {
             </button>
           </div>
         ) : null}
-        <div className="flex flex-col">
+        <div className="flex flex-col gap-2">
           {showSkeleton ? (
             <><PostSkeleton /><PostSkeleton /></>
           ) : null}

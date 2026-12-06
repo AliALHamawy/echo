@@ -24,14 +24,14 @@
 }
 
 .brand :global(.logoContainer) svg {
-  width: 4.5rem;
-  height: 4.5rem;
+  width: 5.5rem;
+  height: 5.5rem;
   padding: 0.75rem;
-  border-radius: 0.5rem;
+  border-radius: 1rem;
 }
 
 .brand :global(.logoContainer) > p {
-  font-size: 4.5rem;
+  font-size: 5.5rem;
   font-weight: 700;
   letter-spacing: -0.08em;
   line-height: 1;
